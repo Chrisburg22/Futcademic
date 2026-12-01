@@ -27,6 +27,9 @@ ETQ = "falta_siguiente"
 def cargar():
     filas = list(csv.DictReader(open(VISTA, encoding="utf-8")))
     for r in filas:
+        # La vista solo trae mes y día (todo es 2026): se rearma la fecha
+        # para ordenar y partir en entrenamiento y prueba.
+        r["fecha"] = "2026-%02d-%02d" % (int(r["mes"]), int(r["dia"]))
         for c in COLS + [ETQ]:
             r[c] = float(r[c])
     return filas

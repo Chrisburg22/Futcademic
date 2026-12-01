@@ -13,24 +13,24 @@
   "alumnos_unicos": 352,
   "alumnos_sin_marcas": 147,
   "alumnos_sin_ninguna_asistencia": 23,
-  "alumnos_limpios": 329,
-  "marcas_limpias": 726,
-  "alumnos_con_1_marca_o_menos": 182,
-  "alumnos_en_vista": 147,
-  "filas": 544,
-  "fechas": 18,
+  "alumnos_limpios": 352,
+  "marcas_limpias": 777,
+  "alumnos_con_1_marca_o_menos": 199,
+  "alumnos_en_vista": 153,
+  "filas": 572,
+  "fechas": 19,
   "primera_fecha": "2026-03-26",
   "ultima_fecha": "2026-11-12",
-  "faltas": 78,
-  "tasa_falta": 0.1434,
-  "corte_temporal": "2026-10-13",
-  "filas_entrenamiento": 344,
-  "filas_prueba": 200,
+  "faltas": 106,
+  "tasa_falta": 0.1853,
+  "corte_temporal": "2026-10-14",
+  "filas_entrenamiento": 418,
+  "filas_prueba": 154,
   "perfil": {
     "edad": {
       "min": 5.0,
       "max": 15.0,
-      "media": 9.643,
+      "media": 9.596,
       "mediana": 10.0,
       "q1": 7.0,
       "q3": 12.0,
@@ -52,30 +52,31 @@
     },
     "n_previas": {
       "min": 1.0,
-      "max": 6.0,
-      "media": 2.667,
+      "max": 7.0,
+      "media": 2.692,
       "mediana": 3.0,
       "q1": 1.0,
       "q3": 4.0,
       "atipicos_iqr": 0,
-      "distintos": 6,
+      "distintos": 7,
       "valores": [
         1.0,
         2.0,
         3.0,
         4.0,
         5.0,
-        6.0
+        6.0,
+        7.0
       ]
     },
     "tasa_previa": {
       "min": 0.0,
       "max": 1.0,
-      "media": 0.89,
+      "media": 0.846,
       "mediana": 1.0,
-      "q1": 1.0,
+      "q1": 0.8,
       "q3": 1.0,
-      "atipicos_iqr": 127,
+      "atipicos_iqr": 88,
       "distintos": 13,
       "valores": [
         0.0,
@@ -96,11 +97,11 @@
     "tasa_ultimas3": {
       "min": 0.0,
       "max": 1.0,
-      "media": 0.884,
+      "media": 0.841,
       "mediana": 1.0,
       "q1": 1.0,
       "q3": 1.0,
-      "atipicos_iqr": 114,
+      "atipicos_iqr": 142,
       "distintos": 5,
       "valores": [
         0.0,
@@ -112,26 +113,28 @@
     },
     "racha_faltas": {
       "min": 0.0,
-      "max": 5.0,
-      "media": 0.178,
+      "max": 7.0,
+      "media": 0.325,
       "mediana": 0.0,
       "q1": 0.0,
       "q3": 0.0,
-      "atipicos_iqr": 68,
-      "distintos": 6,
+      "atipicos_iqr": 96,
+      "distintos": 8,
       "valores": [
         0.0,
         1.0,
         2.0,
         3.0,
         4.0,
-        5.0
+        5.0,
+        6.0,
+        7.0
       ]
     },
     "dias_desde_ultima": {
       "min": 2.0,
       "max": 203.0,
-      "media": 5.719,
+      "media": 5.6,
       "mediana": 2.0,
       "q1": 2.0,
       "q3": 5.0,
@@ -150,11 +153,11 @@
     "mes": {
       "min": 3.0,
       "max": 11.0,
-      "media": 9.627,
+      "media": 9.643,
       "mediana": 10.0,
       "q1": 10.0,
       "q3": 10.0,
-      "atipicos_iqr": 83,
+      "atipicos_iqr": 84,
       "distintos": 5,
       "valores": [
         3.0,
@@ -167,7 +170,7 @@
     "dia_semana": {
       "min": 0.0,
       "max": 3.0,
-      "media": 1.688,
+      "media": 1.699,
       "mediana": 2.0,
       "q1": 1.0,
       "q3": 3.0,
@@ -183,11 +186,11 @@
     "falta_siguiente": {
       "min": 0.0,
       "max": 1.0,
-      "media": 0.143,
+      "media": 0.185,
       "mediana": 0.0,
       "q1": 0.0,
       "q3": 0.0,
-      "atipicos_iqr": 78,
+      "atipicos_iqr": 106,
       "distintos": 2,
       "valores": [
         0.0,
@@ -202,22 +205,30 @@
     ],
     [
       1,
-      49
+      55
     ],
     [
       2,
-      13
+      18
     ],
     [
       3,
-      3
+      8
     ],
     [
       4,
-      2
+      7
     ],
     [
       5,
+      6
+    ],
+    [
+      6,
+      1
+    ],
+    [
+      7,
       1
     ]
   ],
@@ -228,15 +239,15 @@
     ],
     [
       6,
-      91
+      96
     ],
     [
       7,
-      29
+      34
     ],
     [
       8,
-      27
+      37
     ],
     [
       9,
@@ -252,7 +263,7 @@
     ],
     [
       12,
-      75
+      82
     ],
     [
       13,
@@ -260,7 +271,7 @@
     ],
     [
       14,
-      48
+      49
     ],
     [
       15,
@@ -270,11 +281,11 @@
   "dias_distribucion": [
     [
       2,
-      284
+      300
     ],
     [
       5,
-      194
+      206
     ],
     [
       7,
@@ -308,11 +319,11 @@
     ],
     [
       9,
-      53
+      54
     ],
     [
       10,
-      461
+      488
     ],
     [
       11,
@@ -326,7 +337,7 @@
     ],
     [
       1,
-      78
+      106
     ]
   ]
 }
