@@ -25,10 +25,10 @@ Se entrenaron **dos modelos separados**, y la diferencia importa:
 |---|---|---|
 | Pregunta | ¿Faltará a su siguiente sesión? | ¿Abandonará en los próximos 30 días? |
 | Datos | Asistencia real de una academia | Conjunto sintético derivado del esquema real |
-| Filas | 544 (147 alumnos) | 1,731 (230 alumnos) |
-| AUC en prueba | **0.643** | 0.779 |
-| Sobreajuste | **0.091** | 0.099 |
-| Detección | 5.4 de cada 10 faltas | 5.7 de cada 10 bajas |
+| Filas | 572 (153 alumnos) | 1,731 (230 alumnos) |
+| AUC en prueba | **0.794** (0.696 sin los que nunca asistieron) | 0.779 |
+| Sobreajuste | **−0.007** | 0.099 |
+| Detección | 4.9 de cada 10 faltas | 5.7 de cada 10 bajas |
 
 **Hallazgo del Modelo A:** una falta llama a otra. Sin racha de faltas la probabilidad de faltar es 10.9 %; después de una o más faltas sube a 38.2 %.
 

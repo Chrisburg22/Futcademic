@@ -82,19 +82,19 @@ Entrenado solo con la asistencia real, extraída directo de la base de producci�
 
 | | |
 |---|---|
-| Filas | 544 (147 alumnos, 18 fechas, 26/mar – 12/nov) |
-| Etiqueta | Faltó a esa sesión (14.3 % de las filas) |
+| Filas | 572 (153 alumnos, 19 fechas, 26/mar – 12/nov) |
+| Etiqueta | Faltó a esa sesión (18.5 % de las filas) |
 | Atributos | Solo lo ocurrido **antes** de la sesión: edad, sesiones previas, tasa de asistencia previa y de las últimas 3, racha de faltas, días desde la última, mes, día de la semana |
-| Partición | **Temporal**: entrena antes del 13/oct (344 filas), prueba después (200 filas, 24 faltas) |
-| **AUC en prueba** | **0.643** (entrenamiento 0.735; scikit-learn da lo mismo) |
-| **Sobreajuste** | **0.091** |
-| Marcando exactamente al 25 % de las sesiones | Recall **0.542** · precisión 0.260 · lift **2.17×** |
-| Validación por alumno y fecha | AUC media **0.620** |
-| Sin modelo (solo tasa previa) | AUC 0.613 |
+| Partición | **Temporal**: entrena antes del 14/oct (418 filas), prueba después (154 filas, 35 faltas) |
+| **AUC en prueba** | **0.794** (entrenamiento 0.787; scikit-learn 0.784; sin los que nunca asistieron, 0.696) |
+| **Sobreajuste** | **−0.007** |
+| Marcando exactamente al 25 % de las sesiones | Recall **0.486** · precisión 0.447 · lift **1.97×** |
+| Validación por alumno y fecha | AUC media **0.653** |
+| Sin modelo (solo tasa previa) | AUC 0.751 |
 
-**Hallazgo: una falta llama a otra.** La racha de faltas es el mejor predictor. Sin racha, la probabilidad de faltar es **10.9 %**; después de una o más faltas seguidas sube a **38.2 %**.
+**Hallazgo: una falta llama a otra.** La racha de faltas es el mejor predictor. Sin racha, la probabilidad de faltar es **10.9 %**; después de una o más faltas seguidas sube a **56.2 %**.
 
-**Corrección tras la revisión:** se excluyeron 18 alumnos que nunca asistieron (sus filas eran aciertos triviales que inflaban el AUC hasta 0.779) y se unieron las marcas de 6 alumnos repetidos entre pestañas.
+**Decisión final:** los alumnos que nunca asistieron se conservan, porque permiten estudiar por qué un alumno deja de ir o nunca empieza; sus filas son aciertos fáciles, por eso el AUC se reporta también sin ellos (0.696). Se unieron las marcas de 6 alumnos repetidos entre pestañas.
 
 ### Modelo B · datos simulados · ¿abandonará en 30 días?
 
@@ -124,7 +124,7 @@ El generador se **calibró** contra la base real: tasa de asistencia simulada 81
 ## Limitaciones
 
 - **No hay modelo real de deserción.** Ningún alumno tiene historial de asistencia y baja conocida a la vez.
-- **El Modelo A usa 147 alumnos** con entre 2 y 7 marcas cada uno: la hoja registra bloques cortos, no la temporada completa.
+- **El Modelo A usa 153 alumnos** con entre 2 y 8 marcas cada uno: la hoja registra bloques cortos, no la temporada completa.
 - **Los pagos de la academia cargada llevan fecha estimada** y no se usaron como atributo del modelo.
 - **Árbol de decisión de profundidad 4**, escrito sin librerías externas. Hay margen para mejorarlo con bosques aleatorios; la validación por alumno y fecha (0.620) muestra que el resultado varía entre grupos.
 

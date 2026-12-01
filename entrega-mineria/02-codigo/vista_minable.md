@@ -12,11 +12,12 @@ con --fuente hoja parte de la hoja de cálculo de Serratos ya convertida a JSON.
 Deja una tabla lista para minar y cuenta qué se pierde en cada etapa.
 
   1. Limpieza        sin nacimiento, edad imposible, marcas futuras o registradas
-                     antes de ocurrir, duplicadas, alumnos que nunca asistieron
+                     antes de ocurrir, duplicadas (los que nunca asistieron se conservan)
   2. Integración     asistencias + alumnos + escuelas por sus llaves -> una tabla
                      alumno/sesión (en la hoja: 12 pestañas, repetidos se unen)
   3. Selección       atributos, tipo, valores posibles y valores atípicos (IQR)
-  4. Transformación  atributos con ventana previa, etiqueta, seudónimo, partición
+  4. Transformación  atributos con ventana previa, etiqueta, seudónimo, fecha
+                     partida en mes y día (el año siempre es 2026), partición
 
 Entrada : mineria/bd/extraccion_bd.json        (privada)
           o scripts/serratos_data*.json        (privada, con --fuente hoja)
@@ -41,8 +42,8 @@ SALIDA = os.path.join(AQUI, "real")
 
 ANIO = 2026                           # la edad se mide en años cumplidos en 2026
 EDAD_MIN, EDAD_MAX = 3, 18            # rango plausible de una academia infantil y juvenil
-COLUMNAS = ["alumno", "fecha", "edad", "n_previas", "tasa_previa", "tasa_ultimas3",
-            "racha_faltas", "dias_desde_ultima", "mes", "dia_semana", "falta_siguiente"]
+COLUMNAS = ["alumno", "mes", "dia", "edad", "n_previas", "tasa_previa", "tasa_ultimas3",
+            "racha_faltas", "dias_desde_ultima", "dia_semana", "falta_siguiente"]
 ATRIBUTOS = ["edad", "n_previas", "tasa_previa", "tasa_ultimas3", "racha_faltas",
              "dias_desde_ultima", "mes", "dia_semana"]
 
@@ -139,11 +140,10 @@ def main():
     # ---------- 1. LIMPIEZA (común a las dos fuentes) ----------
     inf["alumnos_unicos"] = len(alumnos)
     inf["alumnos_sin_marcas"] = sum(1 for a in alumnos if not a["marcas"])
-    # Quien nunca asistió ya no está activo: sus filas son positivos triviales
-    # (tasa 0, etiqueta 1) que inflarían el AUC. Se excluyen.
+    # Quien nunca asistió se conserva: sus filas permiten estudiar por qué un
+    # alumno deja de ir o nunca empieza. Solo se cuenta.
     inf["alumnos_sin_ninguna_asistencia"] = sum(
         1 for a in alumnos if a["marcas"] and not any(x["present"] for x in a["marcas"]))
-    alumnos = [a for a in alumnos if not a["marcas"] or any(x["present"] for x in a["marcas"])]
     inf["alumnos_limpios"] = len(alumnos)
     inf["marcas_limpias"] = sum(len(a["marcas"]) for a in alumnos)
     inf["alumnos_con_1_marca_o_menos"] = sum(1 for a in alumnos if len(a["marcas"]) < 2)
@@ -162,31 +162,32 @@ def main():
                 racha += 1
             f = date.fromisoformat(marcas[i]["fecha"])
             filas.append({
-                "alumno": "A%03d" % n, "fecha": marcas[i]["fecha"], "edad": a["edad"],
+                "alumno": "A%03d" % n, "mes": f.month, "dia": f.day, "edad": a["edad"],
                 "n_previas": i,
                 "tasa_previa": round(sum(x["present"] for x in previas) / i, 4),
                 "tasa_ultimas3": round(sum(x["present"] for x in ult) / len(ult), 4),
                 "racha_faltas": racha,
                 "dias_desde_ultima": dias(marcas[i]["fecha"], previas[-1]["fecha"]),
-                "mes": f.month, "dia_semana": f.weekday(),
+                "dia_semana": f.weekday(),
                 "falta_siguiente": int(not marcas[i]["present"]),
+                "_fecha": marcas[i]["fecha"],  # interna: orden y partición, no va al CSV
             })
     os.makedirs(SALIDA, exist_ok=True)
     with open(os.path.join(SALIDA, "vista_minable.csv"), "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=COLUMNAS)
         w.writeheader()
-        w.writerows(filas)
+        w.writerows([{k: r[k] for k in COLUMNAS} for r in filas])
 
     inf["alumnos_en_vista"] = len({r["alumno"] for r in filas})
     inf["filas"] = len(filas)
-    inf["fechas"] = len({r["fecha"] for r in filas})
-    inf["primera_fecha"] = min(r["fecha"] for r in filas)
-    inf["ultima_fecha"] = max(r["fecha"] for r in filas)
+    inf["fechas"] = len({r["_fecha"] for r in filas})
+    inf["primera_fecha"] = min(r["_fecha"] for r in filas)
+    inf["ultima_fecha"] = max(r["_fecha"] for r in filas)
     inf["faltas"] = sum(r["falta_siguiente"] for r in filas)
     inf["tasa_falta"] = round(inf["faltas"] / len(filas), 4)
-    fechas = sorted({r["fecha"] for r in filas})
+    fechas = sorted({r["_fecha"] for r in filas})
     inf["corte_temporal"] = fechas[int(len(fechas) * 0.7)]
-    inf["filas_entrenamiento"] = sum(1 for r in filas if r["fecha"] < inf["corte_temporal"])
+    inf["filas_entrenamiento"] = sum(1 for r in filas if r["_fecha"] < inf["corte_temporal"])
     inf["filas_prueba"] = len(filas) - inf["filas_entrenamiento"]
 
     # ---------- 3. SELECCION: perfil de atributos ----------

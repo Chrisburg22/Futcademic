@@ -80,7 +80,7 @@ informe.json
 Archivos .csv 
 1 + 9 
 real/vista_minable.csv 
-544 filas · 11 col · anónimo 
+572 filas · 11 col · anónimo 
 
 dataset/ · Modelo B 
 dataset_ml.csv 1,731 
@@ -98,7 +98,7 @@ La vista minable real, y aparte el conjunto simulado.
 Rutas dentro de mineria/ · extraído el 16 de noviembre de 2026 
 Christian 
 
-> **Notas del presentador:** Presenta: Christian Alejandro Ramos Pérez. Antes de recorrer los pasos, este es el inventario completo de datos. Primero, la base de Supabase, la fuente: de sus 28 tablas solo se leen cuatro, asistencias con 809 marcas, alumnos con 355, academias con 20 y bajas con 33. Segundo, los archivos JSON: extraccion_bd.json, de 252 kilobytes, es la copia de esas cuatro tablas y es privado porque lleva identificadores y fechas de nacimiento; vista_minable_informe.json, de 8 kilobytes, guarda los conteos de cada etapa y el perfil de cada atributo. Tercero, los CSV: vista_minable.csv es el resultado, 544 filas por 11 columnas y anónimo. Aparte, en la carpeta dataset hay nueve CSV del conjunto simulado que se usa para el modelo de deserción, Modelo B, que no es parte de esta vista.
+> **Notas del presentador:** Presenta: Christian Alejandro Ramos Pérez. Antes de recorrer los pasos, este es el inventario completo de datos. Primero, la base de Supabase, la fuente: de sus 28 tablas solo se leen cuatro, asistencias con 809 marcas, alumnos con 355, academias con 20 y bajas con 33. Segundo, los archivos JSON: extraccion_bd.json, de 252 kilobytes, es la copia de esas cuatro tablas y es privado porque lleva identificadores y fechas de nacimiento; vista_minable_informe.json, de 8 kilobytes, guarda los conteos de cada etapa y el perfil de cada atributo. Tercero, los CSV: vista_minable.csv es el resultado, 572 filas por 11 columnas y anónimo. Aparte, en la carpeta dataset hay nueve CSV del conjunto simulado que se usa para el modelo de deserción, Modelo B, que no es parte de esta vista.
 
 ---
 
@@ -166,18 +166,16 @@ Andrea
 
 Paso 1 · Limpieza · qué se filtra 
 
-### De 809 marcas a 726, de 355 alumnos a 147 
+### De 809 marcas a 777, de 355 alumnos a 153 
  | Marcas  | Quedan 
  | Extraídas de la base  | 809 
  | Registradas antes de ocurrir (−31)  | 778 
  | De alumnos con edad imposible (−1)  | 777 
- | De alumnos que nunca asistieron (−51)  | 726 
  | Alumnos  | Quedan 
  | En la base  | 355 
  | Edad imposible (−3)  | 352 
  | Sin ninguna marca (−147)  | 205 
- | Nunca asistió (−23)  | 182 
- | Una sola marca (−35)  | 147 
+ | Una sola marca (−52)  | 153 
 
 **El hallazgo de este paso **
 31 marcas se guardaron días antes de su fecha: eran calendario, no asistencia. 
@@ -187,7 +185,7 @@ Ningún dato faltante se rellenó con promedios ni supuestos.
 Conteos de vista_minable_informe.json, que el script escribe en cada corrida 
 Andrea 
 
-> **Notas del presentador:** Presenta: Andrea Lizbeth Torres Arana. Aquí se ve qué se quita, en marcas y en alumnos. Marcas: se extrajeron 809. El hallazgo de este paso es que 31 se guardaron días antes de la fecha que dicen: por ejemplo, marcas del 27 y 29 de octubre registradas el 22. No pueden ser asistencia real, son calendario, así que salen; quedan 778. Una más pertenece a un alumno con edad imposible, y 51 a alumnos que nunca asistieron. Quedan 726. Alumnos: hay 355 en la base. Tres tienen fechas de nacimiento imposibles. 147 nunca tienen una marca: están inscritos, pero su academia todavía no pasa lista en la app o no tenían marcas en la hoja original. 23 solo tienen faltas, nunca asistieron: ya no están activos y sus filas serían aciertos fáciles que inflarían el modelo. Y 35 tienen una sola marca, que no alcanza para construir una fila. Quedan 147 alumnos. La regla de todo el paso: lo dudoso se excluye, nunca se rellena.
+> **Notas del presentador:** Presenta: Andrea Lizbeth Torres Arana. Aquí se ve qué se quita, en marcas y en alumnos. Marcas: se extrajeron 809. El hallazgo de este paso es que 31 se guardaron días antes de la fecha que dicen: por ejemplo, marcas del 27 y 29 de octubre registradas el 22. No pueden ser asistencia real, son calendario, así que salen; quedan 778. Una más pertenece a un alumno con edad imposible. Quedan 777. Alumnos: hay 355 en la base. Tres tienen fechas de nacimiento imposibles. 147 nunca tienen una marca: están inscritos, pero su academia todavía no pasa lista en la app o no tenían marcas en la hoja original. Y 52 tienen una sola marca, que no alcanza para construir una fila. Quedan 153 alumnos. Los 23 que nunca asistieron se quedan dentro: sirven para estudiar por qué un alumno deja de ir o nunca empieza. La regla de todo el paso: lo dudoso se excluye, nunca se rellena.
 
 ---
 
@@ -202,8 +200,8 @@ Paso 1 · Limpieza · errores y soluciones
 | Marca registrada antes de su fecha | 31 | Fuera: es calendario, no asistencia |
 | Edad imposible (nacido en 2026) | 3 | Fuera: fecha de relleno al darlo de alta |
 | Alumno sin ninguna marca | 147 | Fuera: su academia aún no pasa lista |
-| Alumno que nunca asistió | 23 | Fuera: aciertos fáciles que inflaban el AUC |
-| Alumno con una sola marca | 35 | Fuera: no alcanza para una fila con historia |
+| Alumno que nunca asistió | 23 | Se conserva: explica por qué deja de ir o nunca empieza |
+| Alumno con una sola marca | 52 | Fuera: no alcanza para una fila con historia |
 | Datos sensibles de menores | — | Nombre, CURP, teléfono y notas médicas no se leen |
 
 **Regla de la limpieza: lo dudoso se excluye, no se inventa**
@@ -211,7 +209,7 @@ Ningún dato faltante se rellenó con un promedio ni con un valor supuesto.
 Problemas reales detectados al extraer la base con mineria/extraer_bd.py
 Andrea
 
-> **Notas del presentador:** Presenta: Andrea Lizbeth Torres Arana. Esta es la parte central de la limpieza: cada fila es un problema real que apareció al revisar los datos, y al lado, qué hicimos. 31 marcas se guardaron días antes de la fecha que dicen, por ejemplo marcas del 27 y 29 de octubre registradas el 22: no pueden ser asistencia, son calendario, y salen. 3 alumnos tienen fecha de nacimiento en 2026, edad cero: son fechas de relleno al darlos de alta. 147 alumnos están inscritos pero no tienen ninguna marca, porque su academia todavía no pasa lista en la app. 23 solo tienen faltas, nunca asistieron: ya no están activos, y cuando los dejamos dentro el modelo parecía mucho mejor de lo que era, llegó a un AUC de 0.78; eran aciertos fáciles. 35 tienen una sola marca, que no alcanza para construir una fila con historia. Y la última es una decisión de privacidad: la extracción nunca lee nombres, CURP, teléfonos ni notas médicas, porque son datos de menores. Termina con la regla: lo dudoso se excluye, nunca se rellena.
+> **Notas del presentador:** Presenta: Andrea Lizbeth Torres Arana. Esta es la parte central de la limpieza: cada fila es un problema real que apareció al revisar los datos, y al lado, qué hicimos. 31 marcas se guardaron días antes de la fecha que dicen, por ejemplo marcas del 27 y 29 de octubre registradas el 22: no pueden ser asistencia, son calendario, y salen. 3 alumnos tienen fecha de nacimiento en 2026, edad cero: son fechas de relleno al darlos de alta. 147 alumnos están inscritos pero no tienen ninguna marca, porque su academia todavía no pasa lista en la app. 23 solo tienen faltas, nunca asistieron: decidimos conservarlos, porque sirven para estudiar por qué un alumno deja de ir o nunca empieza; la advertencia es que sus filas son aciertos fáciles para el modelo y suben su AUC. 52 tienen una sola marca, que no alcanza para construir una fila con historia. Y la última es una decisión de privacidad: la extracción nunca lee nombres, CURP, teléfonos ni notas médicas, porque son datos de menores. Termina con la regla: lo dudoso se excluye o se conserva tal cual, nunca se rellena.
 
 ---
 
@@ -236,7 +234,7 @@ id
 name 
 
 alumno × sesión 
-726 
+777 
 A001 · 2026-10-06 · sí 
 A001 · 2026-10-08 · no 
 A001 · 2026-10-13 · sí 
@@ -263,18 +261,18 @@ Paso 3 · Selección · atributos
 ### Ocho atributos y una etiqueta 
  | Atributo  | Tipo  | Qué mide  | Valores observados 
  | edad  | Entero  | Años cumplidos en 2026  | 5 a 15 · mediana 10 
- | n_previas  | Entero  | Sesiones anteriores  | 1 a 6 · mediana 3 
+ | n_previas  | Entero  | Sesiones anteriores  | 1 a 7 · mediana 3 
  | tasa_previa  | Decimal 0–1  | Asistencias ÷ previas  | 0 a 1 · mediana 1 
  | tasa_ultimas3  | Decimal 0–1  | Lo mismo, últimas 3  | 0 · 0.33 · 0.5 · 0.67 · 1 
- | racha_faltas  | Entero  | Faltas seguidas justo antes  | 0 a 5 · mediana 0 
+ | racha_faltas  | Entero  | Faltas seguidas justo antes  | 0 a 7 · mediana 0 
  | dias_desde_ultima  | Entero  | Días desde la marca anterior  | 2 a 14, y 105 o 203 
  | mes  | Categórico  | Mes de la sesión  | 3 · 4 · 9 · 10 · 11 
  | dia_semana  | Categórico  | 0 lunes … 3 jueves  | 0 a 3 
- | falta_siguiente  | Binario · etiqueta  | 1 faltó · 0 asistió  | 0: 466 · 1: 78 
-Fuera de la vista como atributo: el seudónimo y la fecha, que solo ordenan y parten los datos 
+ | falta_siguiente  | Binario · etiqueta  | 1 faltó · 0 asistió  | 0: 466 · 1: 106 
+Fuera de la vista como atributo: el seudónimo y el día del mes, que solo ordenan y parten los datos 
 Sergio 
 
-> **Notas del presentador:** Presenta: Sergio Samhir Peña Galván. Esta es la tabla que pide la actividad: cada atributo con su tipo, lo que mide y los valores que realmente aparecen en los datos. Los cuatro primeros describen al alumno y su historial: edad, cuántas sesiones lleva y qué proporción asistió, en total y en las últimas tres. Racha de faltas y días desde la última marca dicen qué tan reciente es la ausencia. Mes y día de la semana dicen cuándo es la sesión. La última fila es la etiqueta, lo que se quiere predecir: 1 si faltó y 0 si asistió; hay 78 faltas y 466 asistencias, un desbalance a tener en cuenta. Dos observaciones: solo hay sesiones de lunes a jueves, porque son los días de entrenamiento, y los valores de 105 y 203 días aparecen porque un grupo entrenó en marzo y abril y volvió a pasar lista el 12 de noviembre. El seudónimo y la fecha no son atributos: sirven para ordenar y para partir los datos.
+> **Notas del presentador:** Presenta: Sergio Samhir Peña Galván. Esta es la tabla que pide la actividad: cada atributo con su tipo, lo que mide y los valores que realmente aparecen en los datos. Los cuatro primeros describen al alumno y su historial: edad, cuántas sesiones lleva y qué proporción asistió, en total y en las últimas tres. Racha de faltas y días desde la última marca dicen qué tan reciente es la ausencia. Mes y día de la semana dicen cuándo es la sesión. La última fila es la etiqueta, lo que se quiere predecir: 1 si faltó y 0 si asistió; hay 106 faltas y 466 asistencias, un desbalance a tener en cuenta. Dos observaciones: solo hay sesiones de lunes a jueves, porque son los días de entrenamiento, y los valores de 105 y 203 días aparecen porque un grupo entrenó en marzo y abril y volvió a pasar lista el 12 de noviembre. El seudónimo y el día del mes van en el CSV pero no son atributos: sirven para ordenar y para partir los datos.
 
 ---
 
@@ -285,18 +283,18 @@ Paso 3 · Selección · perfil y atípicos
 ### El informe perfila cada atributo 
 vista_minable_informe.json 
 perfil · racha_faltas 
-{ "min" : 0, "max" : 5, 
-"media" : 0.173, 
+{ "min" : 0, "max" : 7, 
+"media" : 0.325, 
 "mediana" : 0, 
 "q1" : 0, "q3" : 0, 
-"atipicos_iqr" : 68 , 
-"distintos" : 6, 
-"valores" : [0, 1, 2, 3, 4, 5] } 
+"atipicos_iqr" : 96 , 
+"distintos" : 8, 
+"valores" : [0, 1, …, 7] } 
  | Atributo  | Atípicos  | Qué son 
- | tasa_previa  | 127  | Menos de la mitad de asistencia 
- | tasa_ultimas3  | 114  | Faltas recientes 
- | mes  | 83  | Todo lo que no es octubre 
- | racha_faltas  | 68  | Rachas de 1 a 5 faltas 
+ | tasa_previa  | 88  | Menos de la mitad de asistencia 
+ | tasa_ultimas3  | 142  | Faltas recientes 
+ | mes  | 84  | Todo lo que no es octubre 
+ | racha_faltas  | 96  | Rachas de 1 a 7 faltas 
  | dias_desde_ultima  | 11  | Pausas de 12 a 203 días 
 Criterio: fuera de 1.5 × el rango intercuartil 
 
@@ -386,24 +384,24 @@ Resultado
 
 ### vista_minable.csv: lista para minar 
 mineria/real/vista_minable.csv 
-544 filas · 11 columnas · anónima 
-alumno, fecha, edad, n_previas, tasa_previa, tasa_ultimas3, racha_faltas, dias_desde_ultima, mes, dia_semana, falta_siguiente 
-A001,2026-10-08,10,1,1.0,1.0,0,2,10,3, 1 
-A001,2026-10-13,10,2,0.5,0.5,1,5,10,1,0 
-A001,2026-10-15,10,3,0.6667,0.6667,0,2,10,3,0 
-A058,2026-11-12,10,6,1.0,1.0,0,203,11,3,0 
-A077,2026-11-12,11,6,0.1667,0.0,5,203,11,3,0 
-544 
+572 filas · 11 columnas · anónima 
+alumno, mes, dia, edad, n_previas, tasa_previa, tasa_ultimas3, racha_faltas, dias_desde_ultima, dia_semana, falta_siguiente 
+A001,10,8,10,1,1.0,1.0,0,2,3, 1 
+A001,10,13,10,2,0.5,0.5,1,5,1,0 
+A001,10,15,10,3,0.6667,0.6667,0,2,3,0 
+A035,10,5,6,2,0.0,0.0,2,5,0, 1 
+A079,11,12,11,6,0.1667,0.0,5,203,3,0 
+572 
 filas 
-147 
+153 
 alumnos 
-18 
+19 
 fechas de sesión 
-14.3 % 
+18.5 % 
 filas que son falta 
 extraer_bd.py + vista_minable.py 
 regeneran todo desde la base: cada pase de lista nuevo entra en la vista. 
 Del 26 de marzo al 12 de noviembre de 2026 · siguiente etapa: minería 
 Christian 
 
-> **Notas del presentador:** Presenta: Christian Alejandro Ramos Pérez. Este es el punto de llegada de las cuatro etapas: vista_minable.csv. Es una tabla plana, anónima, con una fila por alumno y sesión y once columnas: el seudónimo, la fecha, los ocho atributos y la etiqueta. Se ven filas reales: el alumno A001 que seguimos en la transformación, con su falta del 8 de octubre marcada con 1, y dos filas del 12 de noviembre, registradas desde la app. En números: 544 filas de 147 alumnos, en 18 fechas de sesión, y el 14.3 % de las filas son falta, por lo que la clase está desbalanceada. Todo se regenera con dos comandos: extraer de la base y construir la vista; cada pase de lista nuevo entra solo. Con esto los datos quedan listos para la siguiente etapa de KDD, la minería.
+> **Notas del presentador:** Presenta: Christian Alejandro Ramos Pérez. Este es el punto de llegada de las cuatro etapas: vista_minable.csv. Es una tabla plana, anónima, con una fila por alumno y sesión y once columnas: el seudónimo, el mes y el día (el año siempre es 2026), y los demás atributos y la etiqueta. Se ven filas reales: el alumno A001 que seguimos en la transformación, con su falta del 8 de octubre marcada con 1, una fila de A035, un alumno que nunca asistió y que conservamos, y una del 12 de noviembre, registrada desde la app. En números: 572 filas de 153 alumnos, en 19 fechas de sesión, y el 18.5 % de las filas son falta, por lo que la clase está desbalanceada. Todo se regenera con dos comandos: extraer de la base y construir la vista; cada pase de lista nuevo entra solo. Con esto los datos quedan listos para la siguiente etapa de KDD, la minería.

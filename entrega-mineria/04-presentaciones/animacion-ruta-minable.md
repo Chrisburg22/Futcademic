@@ -2,6 +2,9 @@
 
 Página HTML animada (7 pasos: 4 de KDD y 3 del entrenamiento). Datos de la base de producción al 16/11/2026.
 
+> **Nota (01/12/2026):** cifras anteriores a conservar a los alumnos que nunca asistieron. Las vigentes (572 filas, 153 alumnos, 18.5 % de faltas, AUC 0.794; 0.696 sin esos alumnos) están en `presentacion-pasos-1-al-4-kdd.md` y en `00-LEEME-PRIMERO.md`.
+
+
 ## Paso 1 · Limpieza de datos
 
 *Preparación KDD*

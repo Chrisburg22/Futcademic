@@ -2,6 +2,9 @@
 
 14 diapositivas. Avance de la vista minable y entrenamiento del modelo, con datos extraídos de la base de producción (16/11/2026). Texto de cada diapositiva y notas de quién presenta.
 
+> **Nota (01/12/2026):** cifras anteriores a conservar a los alumnos que nunca asistieron. Las vigentes (572 filas, 153 alumnos, 18.5 % de faltas, AUC 0.794; 0.696 sin esos alumnos) están en `presentacion-pasos-1-al-4-kdd.md` y en `00-LEEME-PRIMERO.md`.
+
+
 ---
 
 ## Diapositiva 1 · `cover`
