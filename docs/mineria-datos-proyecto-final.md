@@ -104,14 +104,14 @@ La asistencia real es abundante (Serratos aporta 751 de los 779 pases válidos),
 
 | | |
 |---|---|
-| Filas | 544 (147 alumnos, 18 fechas) |
-| Etiqueta | el alumno faltó a esa sesión (14.3 % de las filas) |
-| Partición | temporal: entrena antes del 13/oct (344 filas), prueba después (200 filas, 24 faltas) |
-| **AUC en prueba** | **0.643** (entrenamiento 0.735; sobreajuste 0.091; scikit-learn idéntico) |
-| Marcando exactamente al 25 % de sesiones | recall 0.542 (detecta 5 de cada 10 faltas), precisión 0.260, lift 2.17x |
-| Validación por alumno y fecha | AUC media 0.620 |
+| Filas | 572 (153 alumnos, 19 fechas) |
+| Etiqueta | el alumno faltó a esa sesión (18.5 % de las filas) |
+| Partición | temporal: entrena antes del 14/oct (418 filas), prueba después (154 filas, 35 faltas) |
+| **AUC en prueba** | **0.794** (entrenamiento 0.787; sin sobreajuste; scikit-learn 0.784); sin los que nunca asistieron, 0.696 |
+| Marcando exactamente al 25 % de sesiones | recall 0.486 (detecta 5 de cada 10 faltas), precisión 0.447, lift 1.97x |
+| Validación por alumno y fecha | AUC media 0.653 |
 
-Hallazgo: **una falta llama a otra.** La racha de faltas es el mejor predictor: sin racha la probabilidad de faltar es 10.9 %, tras una o más faltas sube a 38.2 %. Se excluyeron 18 alumnos que nunca asistieron, porque inflaban el AUC. Límite: son 147 alumnos con entre 2 y 7 marcas cada uno, porque la hoja registra bloques cortos y no la temporada completa.
+Hallazgo: **una falta llama a otra.** La racha de faltas es el mejor predictor: sin racha la probabilidad de faltar es 10.9 %, tras una o más faltas sube a 56.2 %. Se conservan los alumnos que nunca asistieron, para estudiar por qué dejan de ir o nunca empiezan; sus filas son aciertos fáciles que suben el AUC. Límite: son 153 alumnos con entre 2 y 8 marcas cada uno, porque la hoja registra bloques cortos y no la temporada completa.
 
 **Modelo B · datos simulados · ¿abandonará en 30 días?** Como no hay bajas con historial real, la deserción se modela sobre un conjunto sintético derivado del esquema real ([`mineria/generar_dataset.py`](../mineria/generar_dataset.py), validado con [`mineria/validar_dataset.py`](../mineria/validar_dataset.py)). Se compone de dos grupos, distinguibles por la columna `origen`:
 
