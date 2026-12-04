@@ -28,6 +28,7 @@ import dayjs from 'dayjs';
 import { PageHeader } from '../../components/common/PageHeader';
 import { LoadingState } from '../../components/common/LoadingState';
 import { EmptyState } from '../../components/common/EmptyState';
+import { ErrorState } from '../../components/common/ErrorState';
 import { useAuth } from '../../contexts/AuthContext';
 import { useGetCategories } from '../../hooks/useCategories';
 import {
@@ -48,11 +49,20 @@ export function EnrollmentApplicationsPage() {
   const [inviteOpen, invite] = useDisclosure(false);
 
   const { data: categories = [] } = useGetCategories();
-  const { data: applications = [], isLoading } = useGetEnrollmentApplications({
+  const {
+    data: applications = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useGetEnrollmentApplications({
     status,
     category_id: categoryId,
   });
-  const { data: invitations = [] } = useGetEnrollmentInvitations();
+  const {
+    data: invitations = [],
+    isError: invitationsError,
+    refetch: refetchInvitations,
+  } = useGetEnrollmentInvitations();
   const revoke = useRevokeEnrollmentInvitation();
 
   const handleRevoke = async (id: string) => {
@@ -121,6 +131,14 @@ export function EnrollmentApplicationsPage() {
 
           {isLoading ? (
             <LoadingState />
+          ) : isError ? (
+            // Un fallo del listado no puede leerse como «sin solicitudes»: el
+            // tutor ya envió el formulario y la academia necesita saberlo.
+            <ErrorState
+              title="No pudimos cargar las solicitudes"
+              description="Hubo un error al consultarlas. Vuelve a intentarlo; si sigue igual, avísanos."
+              onRetry={() => refetch()}
+            />
           ) : applications.length === 0 ? (
             <EmptyState
               title="Sin solicitudes"
@@ -198,7 +216,13 @@ export function EnrollmentApplicationsPage() {
         </Tabs.Panel>
 
         <Tabs.Panel value="links">
-          {invitations.length === 0 ? (
+          {invitationsError ? (
+            <ErrorState
+              title="No pudimos cargar los links"
+              description="Hubo un error al consultarlos. Vuelve a intentarlo."
+              onRetry={() => refetchInvitations()}
+            />
+          ) : invitations.length === 0 ? (
             <EmptyState
               title="Sin links"
               description="Genera un link para que un tutor inscriba a su hijo desde el celular."
