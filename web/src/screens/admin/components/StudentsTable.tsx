@@ -33,6 +33,7 @@ import {
   IconPhone,
   IconShirt,
   IconTrash,
+  IconUserPlus,
   IconAlertCircle,
 } from '@tabler/icons-react';
 import dayjs from 'dayjs';
@@ -119,6 +120,8 @@ type Props = {
   onEliminar: (alumno: Student) => void;
   onEstado: (alumno: Student, estado: StudentStatus) => void;
   onUniforme: (alumno: Student) => void;
+  /** Abre el modal para invitar o cambiar al tutor del alumno. */
+  onConectarTutor: (alumno: Student) => void;
 };
 
 const pesos = (monto: number) => `$${monto.toLocaleString('es-MX')}`;
@@ -385,13 +388,14 @@ function Acciones({
   onEliminar,
   onEstado,
   onUniforme,
+  onConectarTutor,
   /**
    * En teléfono este menú es la única salida de la tarjeta: la tabla tenía
    * columnas de contacto, estado y uniforme que ahí no caben, así que entran
    * aquí en vez de desaparecer.
    */
   movil,
-}: Pick<Props, 'puedeAdministrar' | 'onAbrir' | 'onEditar' | 'onEliminar'> & {
+}: Pick<Props, 'puedeAdministrar' | 'onAbrir' | 'onEditar' | 'onEliminar' | 'onConectarTutor'> & {
   alumno: Student;
   onEstado?: Props['onEstado'];
   onUniforme?: Props['onUniforme'];
@@ -422,6 +426,12 @@ function Acciones({
         </Menu.Item>
         <Menu.Item leftSection={<IconEdit size={16} />} onClick={() => onEditar(alumno)}>
           Edición rápida
+        </Menu.Item>
+        <Menu.Item
+          leftSection={<IconUserPlus size={16} />}
+          onClick={() => onConectarTutor(alumno)}
+        >
+          {alumno.parent_id ? 'Cambiar tutor' : 'Conectar padre'}
         </Menu.Item>
 
         {movil && telefono && (

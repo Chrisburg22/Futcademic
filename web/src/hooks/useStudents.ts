@@ -73,6 +73,66 @@ export const useUpdateStudent = () => {
   });
 };
 
+export type LinkParentPayload = {
+  student_ids: string[];
+  /** Tutor ya registrado en la academia. */
+  parent_id?: string;
+  /** Tutor nuevo: si el correo ya existe, el backend lo reutiliza. */
+  email?: string;
+  full_name?: string;
+  phone?: string;
+  relationship?: string | null;
+  replace_existing?: boolean;
+};
+
+export type LinkParentResult = {
+  parent: { id: string; full_name: string; email: string | null };
+  created: boolean;
+  reused: boolean;
+  emailSent: boolean;
+  activationLink?: string;
+  linked: string[];
+  skipped: Array<{ student_id: string; reason: string }>;
+  failed: Array<{ student_id: string; reason: string; message: string }>;
+};
+
+export type LinkParentConflict = {
+  student_id: string;
+  full_name: string;
+  current_parent: { id: string; full_name: string };
+};
+
+/**
+ * Invita a un tutor y lo vincula con uno o varios alumnos en una sola llamada.
+ *
+ * Es una petición única aunque vengan N hermanos: el backend resuelve la cuenta
+ * del tutor una vez y manda un solo correo. Repartirlo en N peticiones mandaría
+ * N invitaciones.
+ */
+export const useLinkStudentsParent = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: LinkParentPayload): Promise<LinkParentResult> =>
+      (await api.post('/students/link-parent', payload)).data,
+    // El reintento por defecto (2) existe para cortes de red. Aquí un 4xx es
+    // una respuesta deliberada —el 409 que pide confirmar el reemplazo, por
+    // ejemplo— y repetir la petición crearía cuentas y correos de más.
+    retry: (intentos, error: any) => {
+      const status = error?.response?.status;
+      if (status && status >= 400 && status < 500) return false;
+      return intentos < 2;
+    },
+    onSuccess: () => {
+      // Por prefijo: el badge del expediente lo calcula el backend, así que la
+      // lista miente si solo se invalida el detalle.
+      qc.invalidateQueries({ queryKey: ['students'] });
+      qc.invalidateQueries({ queryKey: ['users'] });
+      qc.invalidateQueries({ queryKey: ['parents'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+};
+
 export const useUpdateUniform = () => {
   const qc = useQueryClient();
   return useMutation({

@@ -45,6 +45,7 @@ import { useLocalPref } from '../../hooks/useLocalPref';
 import { StudentWizard } from './components/StudentWizard';
 import { InviteStudentModal } from './components/InviteStudentModal';
 import { StudentEditForm } from './components/StudentEditForm';
+import { LinkParentModal } from './components/LinkParentModal';
 import { StudentsSummary } from './components/StudentsSummary';
 import { StudentsToolbar } from './components/StudentsToolbar';
 import {
@@ -124,6 +125,9 @@ export function StudentsPage() {
   const [orden, setOrden] = useState<Orden>(inicial.orden);
   const [pagina, setPagina] = useState(inicial.pagina);
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
+  // Alumnos a los que se va a conectar un tutor: uno desde el menú de la fila,
+  // varios desde la selección (hermanos que comparten tutor).
+  const [tutorObjetivo, setTutorObjetivo] = useState<Student[]>([]);
 
   // Preferencias de la tabla: las decide quien la usa y se recuerdan.
   const [columnas, setColumnas] = useLocalPref<ColumnaAlumno[]>(
@@ -466,6 +470,14 @@ export function StudentsPage() {
               <Button
                 variant="default"
                 size="compact-md"
+                leftSection={<IconUserPlus size={14} />}
+                onClick={() => setTutorObjetivo(seleccionados)}
+              >
+                Conectar padre
+              </Button>
+              <Button
+                variant="default"
+                size="compact-md"
                 leftSection={<IconCategory size={14} />}
                 onClick={() => {
                   setCategoriaMasiva(null);
@@ -577,6 +589,7 @@ export function StudentsPage() {
             }}
             onAbrir={(a) => navigate.push(`/admin/students/${a.id}`)}
             onEditar={(a) => setEditingId(a.id)}
+            onConectarTutor={(a) => setTutorObjetivo([a])}
             onEliminar={confirmarEliminar}
             onEstado={cambiarEstado}
             onUniforme={alternarUniforme}
@@ -694,6 +707,16 @@ export function StudentsPage() {
           )}
           <Button
             variant="default"
+            leftSection={<IconUserPlus size={18} />}
+            onClick={() => {
+              masivas.close();
+              setTutorObjetivo(seleccionados);
+            }}
+          >
+            Conectar padre
+          </Button>
+          <Button
+            variant="default"
             leftSection={<IconCategory size={18} />}
             onClick={() => {
               setCategoriaMasiva(null);
@@ -758,6 +781,20 @@ export function StudentsPage() {
           />
         )}
       </BottomSheet>
+
+      <LinkParentModal
+        opened={tutorObjetivo.length > 0}
+        onClose={() => setTutorObjetivo([])}
+        students={tutorObjetivo}
+        parents={parents}
+        onDone={(resultado) => {
+          // Mismo criterio que las otras masivas: se quedan seleccionados los
+          // que fallaron, para poder reintentar sin volver a marcarlos.
+          if (tutorObjetivo.length > 1) {
+            setSeleccion(new Set(resultado.failed.map((f) => f.student_id)));
+          }
+        }}
+      />
 
       <BottomSheet
         opened={moverOpen}

@@ -12,13 +12,13 @@ Esta carpeta reúne todo el proyecto universitario en archivos Markdown. Futcade
 
 **Cifras vigentes del Modelo A (datos de la base de producción, 16/11/2026):**
 - Fuente: la base de Futcademic en Supabase, extraída con `extraer_bd.py` (4 tablas, sin datos personales).
-- 544 filas, 147 alumnos, 18 fechas (26/mar – 12/nov), 14.3 % de faltas.
-- Partición por fecha: 344 filas para entrenar (antes del 13/oct) y 200 para probar.
-- Árbol CART (Gini, profundidad 4, hoja mínima 15): AUC de prueba 0.643; marcando exactamente el 25 %, recall 0.542 y lift 2.17×.
-- scikit-learn 1.6.1 da el mismo resultado.
-- Validación por alumno y fecha: AUC media 0.620.
-- La tasa de asistencia previa, sola, da 0.613: el árbol la supera.
-- La limpieza excluye 31 marcas registradas antes de su fecha (calendario) y a los alumnos que nunca asistieron, que inflaban el AUC hasta 0.779.
+- 572 filas, 153 alumnos, 19 fechas (26/mar – 12/nov), 18.5 % de faltas. El CSV trae la fecha partida en `mes` y `dia`.
+- Partición por fecha: 418 filas para entrenar (antes del 14/oct) y 154 para probar.
+- Árbol CART (Gini, profundidad 4, hoja mínima 15): AUC de prueba 0.794; marcando exactamente el 25 %, recall 0.486 y lift 1.97×.
+- scikit-learn 1.6.1 da 0.784 (difiere solo por el orden de los empates).
+- Validación por alumno y fecha: AUC media 0.653.
+- La tasa de asistencia previa, sola, da 0.751: el árbol la supera.
+- La limpieza excluye 31 marcas registradas antes de su fecha (calendario). Los alumnos que nunca asistieron se conservan para estudiar la deserción; inflan el AUC: sin ellos en la prueba da 0.696.
 
 ## Orden de lectura
 
