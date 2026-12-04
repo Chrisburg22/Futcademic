@@ -45,6 +45,7 @@ import {
   IconTrash,
   IconTrophy,
   IconUser,
+  IconUserPlus,
   IconUsers,
   IconCircleCheck,
 } from '@tabler/icons-react';
@@ -92,6 +93,7 @@ import { StudentPaymentsPanel } from './components/StudentPaymentsPanel';
 import { StudentAttendanceHistory } from '../../components/attendance/StudentAttendanceHistory';
 import { StudentAttendanceCard } from '../../components/attendance/StudentAttendanceCard';
 import { TutorReminderModal } from './components/TutorReminderModal';
+import { LinkParentModal } from './components/LinkParentModal';
 
 type Pestana = 'resumen' | 'datos' | 'expediente' | 'pagos' | 'asistencia';
 const PESTANAS: Pestana[] = ['resumen', 'datos', 'expediente', 'pagos', 'asistencia'];
@@ -175,6 +177,8 @@ export function StudentDetailPage() {
   // El backend exige `can_manage_students` al profesor; aquí solo se oculta el
   // botón para no ofrecer algo que acabaría en 403.
   const puedeEditarFoto = esAdmin || !!permisos?.can_manage_students;
+  // Mismo criterio que el backend para POST /students/link-parent.
+  const puedeConectarTutor = esAdmin || !!permisos?.can_manage_students;
   const subirFoto = useUploadStudentPhoto();
   const quitarFoto = useRemoveStudentPhoto();
 
@@ -211,6 +215,7 @@ export function StudentDetailPage() {
   const [pestana, setPestana] = useState<Pestana>('resumen');
   const [sucio, setSucio] = useState(false);
   const [recordarAbierto, recordar] = useDisclosure(false);
+  const [conectarTutor, conectar] = useDisclosure(false);
 
   // La pestaña vive en el hash para poder compartir o recargar la ficha.
   useEffect(() => {
@@ -595,6 +600,13 @@ export function StudentDetailPage() {
         deuda={deuda}
       />
 
+      <LinkParentModal
+        opened={conectarTutor}
+        onClose={conectar.close}
+        students={[student as Student]}
+        parents={tutores}
+      />
+
       {/* Sin `keepMounted`: montaba los cinco paneles a la vez. */}
       <Tabs value={pestana} onChange={irAPestana} keepMounted={false}>
         <Tabs.List style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
@@ -703,11 +715,28 @@ export function StudentDetailPage() {
                             {tutor}
                           </Text>
                           <Telefono valor={student.parent?.phone} />
+                          {puedeConectarTutor && (
+                            <Button variant="subtle" size="compact-xs" onClick={conectar.open}>
+                              Cambiar
+                            </Button>
+                          )}
                         </Group>
                       ) : (
-                        <Text size="sm" c="red">
-                          Sin tutor asignado
-                        </Text>
+                        <Group gap="xs">
+                          <Text size="sm" c="red">
+                            Sin tutor asignado
+                          </Text>
+                          {puedeConectarTutor && (
+                            <Button
+                              variant="light"
+                              size="compact-xs"
+                              leftSection={<IconUserPlus size={14} />}
+                              onClick={conectar.open}
+                            >
+                              Conectar padre
+                            </Button>
+                          )}
+                        </Group>
                       )}
                     </Fila>
                     <Fila icono={<IconPhone size={16} />} titulo="Teléfono del alumno">

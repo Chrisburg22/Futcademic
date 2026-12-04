@@ -314,3 +314,161 @@ test('la ficha pasa al alumno siguiente sin volver al listado', async ({ page })
   await expect(page.getByRole('heading', { name: 'Carlos López' })).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/students\/s3/);
 });
+
+/* ───────────────────────── Conectar padre ───────────────────────── */
+
+/** Intercepta el endpoint y devuelve lo que pida cada caso. */
+async function mockConectar(
+  page: Page,
+  respuesta: Record<string, unknown>,
+  status = 200,
+) {
+  const llamadas: any[] = [];
+  await page.route('http://localhost:3000/api/students/link-parent', async (route) => {
+    llamadas.push(route.request().postDataJSON());
+    await route.fulfill({
+      status,
+      contentType: 'application/json',
+      body: JSON.stringify(respuesta),
+    });
+  });
+  return llamadas;
+}
+
+test('invitar a un padre nuevo desde el menú de la fila ofrece el enlace si el correo no salió', async ({ page }) => {
+  await abrirLista(page);
+  const llamadas = await mockConectar(page, {
+    parent: { id: 'p9', full_name: 'Ana Pérez', email: 'ana@ejemplo.com' },
+    created: true,
+    reused: false,
+    emailSent: false,
+    activationLink: 'http://localhost:5173/accept-invite?token_hash=abc123&type=invite',
+    linked: ['s3'],
+    skipped: [],
+    failed: [],
+  });
+
+  await page.getByRole('button', { name: 'Acciones para Carlos López' }).click();
+  await page.getByRole('menuitem', { name: 'Conectar padre' }).click();
+
+  await page.getByText('Invitar nuevo', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Correo del tutor' }).fill('ana@ejemplo.com');
+  await page.getByRole('textbox', { name: 'Nombre completo' }).fill('Ana Pérez');
+  await page.getByRole('button', { name: 'Conectar', exact: true }).click();
+
+  await expect.poll(() => llamadas.length).toBe(1);
+  expect(llamadas[0]).toMatchObject({
+    student_ids: ['s3'],
+    email: 'ana@ejemplo.com',
+    full_name: 'Ana Pérez',
+    replace_existing: false,
+  });
+
+  await expect(page.getByText('La cuenta se creó, pero el correo no salió.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copiar enlace' })).toBeVisible();
+});
+
+test('un correo que ya es tutor solo se vincula, sin enlace de activación', async ({ page }) => {
+  await abrirLista(page);
+  await mockConectar(page, {
+    parent: { id: 'p1', full_name: 'María López', email: 'maria@ejemplo.com' },
+    created: false,
+    reused: true,
+    emailSent: true,
+    linked: ['s3'],
+    skipped: [],
+    failed: [],
+  });
+
+  await page.getByRole('button', { name: 'Acciones para Carlos López' }).click();
+  await page.getByRole('menuitem', { name: 'Conectar padre' }).click();
+  await page.getByText('Invitar nuevo', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Correo del tutor' }).fill('maria@ejemplo.com');
+  await page.getByRole('textbox', { name: 'Nombre completo' }).fill('María López');
+  await page.getByRole('button', { name: 'Conectar', exact: true }).click();
+
+  await expect(page.getByText('María López ya tenía cuenta: se le avisó por correo.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Copiar enlace' })).toHaveCount(0);
+});
+
+test('un alumno que ya tiene tutor pide confirmación antes de reemplazarlo', async ({ page }) => {
+  await abrirLista(page);
+
+  // Primera respuesta: conflicto. Segunda: éxito ya con replace_existing.
+  const llamadas: any[] = [];
+  await page.route('http://localhost:3000/api/students/link-parent', async (route) => {
+    const body = route.request().postDataJSON();
+    llamadas.push(body);
+    if (!body.replace_existing) {
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'Beatriz Soto ya tiene un tutor asignado.',
+          code: 'student_has_other_parent',
+          conflicts: [
+            {
+              student_id: 's2',
+              full_name: 'Beatriz Soto',
+              current_parent: { id: 'p1', full_name: 'María López' },
+            },
+          ],
+        }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        parent: { id: 'p9', full_name: 'Ana Pérez', email: 'ana@ejemplo.com' },
+        created: false,
+        reused: true,
+        emailSent: true,
+        linked: ['s2'],
+        skipped: [],
+        failed: [],
+      }),
+    });
+  });
+
+  await page.getByRole('button', { name: 'Acciones para Beatriz Soto' }).click();
+  await page.getByRole('menuitem', { name: 'Cambiar tutor' }).click();
+  await page.getByText('Invitar nuevo', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Correo del tutor' }).fill('ana@ejemplo.com');
+  await page.getByRole('textbox', { name: 'Nombre completo' }).fill('Ana Pérez');
+  await page.getByRole('button', { name: 'Conectar', exact: true }).click();
+
+  const confirmacion = page.getByRole('dialog', { name: 'Reemplazar al tutor actual' });
+  await expect(confirmacion).toContainText('ya tiene a');
+  await expect(confirmacion).toContainText('María López');
+  await page.getByRole('button', { name: 'Reemplazar tutor' }).click();
+
+  await expect.poll(() => llamadas.length).toBe(2);
+  expect(llamadas[1].replace_existing).toBe(true);
+});
+
+test('conectar al mismo padre con varios hermanos hace una sola petición', async ({ page }) => {
+  await abrirLista(page);
+  const llamadas = await mockConectar(page, {
+    parent: { id: 'p1', full_name: 'María López', email: 'maria@ejemplo.com' },
+    created: false,
+    reused: true,
+    emailSent: true,
+    linked: ['s3'],
+    skipped: [],
+    failed: [],
+  });
+
+  await page.getByRole('checkbox', { name: 'Seleccionar a Carlos López' }).check();
+  await page.getByRole('checkbox', { name: 'Seleccionar a Diana Cruz' }).check();
+  await barraMasiva(page).getByRole('button', { name: 'Conectar padre' }).click();
+
+  await page.getByRole('textbox', { name: 'Tutor' }).click();
+  await page.getByRole('option', { name: 'María López' }).click();
+  await page.getByRole('button', { name: 'Conectar', exact: true }).click();
+
+  await expect.poll(() => llamadas.length).toBe(1);
+  expect(llamadas[0].student_ids).toEqual(['s3', 's4']);
+  expect(llamadas[0].parent_id).toBe('p1');
+});
