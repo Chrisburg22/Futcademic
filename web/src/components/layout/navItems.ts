@@ -1,4 +1,6 @@
 import {
+  IconAlertTriangle,
+  IconChartDots,
   IconBuildingStadium,
   IconCalendarCheck,
   IconCalendarEvent,
@@ -55,6 +57,20 @@ export const mainItems: NavItem[] = [
     labelByRole: { alumno: 'Mi asistencia' },
     icon: IconCalendarCheck,
     matchPrefix: true,
+  },
+  {
+    to: '/risk',
+    label: 'Riesgo de falta',
+    shortLabel: 'Riesgo',
+    icon: IconAlertTriangle,
+    roles: ['super_admin', 'admin', 'profesor'],
+  },
+  {
+    to: '/analysis',
+    label: 'Análisis de datos',
+    shortLabel: 'Análisis',
+    icon: IconChartDots,
+    roles: ['super_admin', 'admin', 'profesor'],
   },
   {
     to: '/finances',
