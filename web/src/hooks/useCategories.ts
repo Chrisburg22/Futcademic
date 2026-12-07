@@ -4,6 +4,8 @@ import type {
   Category,
   CategoryDetail,
   CategoryFilters,
+  CategorySchedulePayloadSlot,
+  CategoryScheduleSlot,
   CategoryStatus,
 } from '../types';
 
@@ -12,6 +14,7 @@ export const categoryKeys = {
   mine: ['categories', 'mine'] as const,
   list: (filters: CategoryFilters = {}) => ['categories', 'list', filters] as const,
   detail: (id?: string) => ['categories', 'detail', id] as const,
+  schedule: (id?: string) => ['categories', 'schedule', id] as const,
 };
 
 export interface CategoryPayload {
@@ -101,7 +104,12 @@ export const useUpdateCategory = () => {
   });
 };
 
-/** Crea la categoría y, si se le pasa horario, genera los entrenamientos. */
+/**
+ * Crea la categoría y, si se le pasa horario, lo deja configurado.
+ *
+ * `recurrence_weeks` ya no viaja: el horario tiene ventana rodante, no un
+ * número de semanas. El backend sigue aceptando el campo pero lo ignora.
+ */
 export const useCreateFullCategory = () => {
   const qc = useQueryClient();
   return useMutation({
@@ -112,12 +120,51 @@ export const useCreateFullCategory = () => {
         start_time?: string;
         venue_id?: string | null;
         duration_minutes?: number;
-        recurrence_weeks?: number;
       },
     ) => (await api.post('/categories/full', payload)).data,
     onSuccess: () => {
       invalidarCategorias(qc);
       qc.invalidateQueries({ queryKey: ['events'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+};
+
+/** Bloques de entrenamiento de la categoría. */
+export const useGetCategorySchedule = (id?: string) =>
+  useQuery({
+    queryKey: categoryKeys.schedule(id),
+    queryFn: async () =>
+      (await api.get(`/categories/${id}/schedule`)).data as CategoryScheduleSlot[],
+    enabled: !!id,
+  });
+
+export interface ScheduleSaveResult {
+  schedule: CategoryScheduleSlot[];
+  created_sessions: number;
+  deleted_sessions: number;
+  kept_sessions: number;
+  warnings?: string[];
+}
+
+/**
+ * Guarda el horario COMPLETO: lo que no se manda se quita. El backend
+ * reconcilia las sesiones futuras y nunca borra una que ya tenga asistencias.
+ *
+ * Invalida eventos, asistencias y dashboard porque las sesiones cambian.
+ */
+export const useUpdateCategorySchedule = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { id: string; schedule: CategorySchedulePayloadSlot[] }) =>
+      (await api.put(`/categories/${payload.id}/schedule`, { schedule: payload.schedule }))
+        .data as ScheduleSaveResult,
+    onSuccess: (_, variables) => {
+      invalidarCategorias(qc);
+      qc.invalidateQueries({ queryKey: categoryKeys.detail(variables.id) });
+      qc.invalidateQueries({ queryKey: categoryKeys.schedule(variables.id) });
+      qc.invalidateQueries({ queryKey: ['events'] });
+      qc.invalidateQueries({ queryKey: ['attendances'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });

@@ -135,10 +135,10 @@ test('el asistente crea una categoría con horario', async ({ page }) => {
 
   await modal.getByRole('checkbox', { name: 'Lun' }).check();
   await modal.getByLabel('Hora de inicio').fill('18:00');
-  await expect(modal.getByText(/Se generarán 12 entrenamientos/)).toBeVisible();
+  await expect(modal.getByText(/1 día a la semana a las 18:00/)).toBeVisible();
 
   await modal.getByRole('button', { name: 'Crear categoría' }).click();
-  await expect(page.getByText(/Categoría creada con 12 entrenamientos/)).toBeVisible();
+  await expect(page.getByText('Categoría creada con su horario')).toBeVisible();
 });
 
 test('editar conserva la generación aunque no sea un año', async ({ page }) => {
@@ -172,7 +172,24 @@ test('archivar pide confirmación explícita', async ({ page }) => {
 
 test('el detalle trae métricas y pestañas sin pedir toda la lista', async ({ page }) => {
   await loginAs(page, {
-    api: { ...API, categoryDetail: { ...CATEGORIES[0], sessions_count: 24, upcoming_sessions_count: 6, schedule: [{ id: 'ev1', name: 'Entrenamiento', start_time: '18:00', venue: 'Cancha 1' }] } },
+    api: {
+      ...API,
+      categoryDetail: {
+        ...CATEGORIES[0],
+        sessions_count: 24,
+        upcoming_sessions_count: 6,
+        schedule: [
+          {
+            id: 'h1',
+            day_of_week: 2,
+            start_time: '18:00',
+            duration_minutes: 90,
+            venue_id: 'v1',
+            venue: 'Cancha 1',
+          },
+        ],
+      },
+    },
     goto: '/admin/categories/cat1',
   });
 
@@ -186,6 +203,59 @@ test('el detalle trae métricas y pestañas sin pedir toda la lista', async ({ p
 
   await page.getByRole('tab', { name: 'Resumen' }).click();
   await expect(page.getByLabel('Resumen').getByText('Cancha 1')).toBeVisible();
+});
+
+test('el horario de la categoría se edita en su ficha y avisa de lo que toca', async ({ page }) => {
+  await loginAs(page, {
+    api: {
+      ...API,
+      venues: [{ id: 'v1', name: 'Cancha 1' }],
+      categorySchedule: [
+        {
+          id: 'h1',
+          day_of_week: 1,
+          start_time: '17:00',
+          duration_minutes: 90,
+          venue_id: 'v1',
+          venue: 'Cancha 1',
+        },
+      ],
+    },
+    goto: '/admin/categories/cat1',
+  });
+
+  await page.getByRole('tab', { name: 'Horario' }).click();
+  const panel = page.getByLabel('Horario');
+
+  // El bloque que ya existe llega cargado, no en blanco.
+  await expect(panel.getByLabel('Hora de inicio')).toHaveValue('17:00');
+
+  // Mover el lunes a las 18:00 habilita el guardado.
+  await panel.getByLabel('Hora de inicio').fill('18:00');
+  await panel.getByRole('button', { name: 'Guardar horario' }).click();
+
+  await expect(page.getByText('Horario guardado')).toBeVisible();
+});
+
+test('dos bloques el mismo día a la misma hora no se pueden guardar', async ({ page }) => {
+  await loginAs(page, {
+    api: {
+      ...API,
+      categorySchedule: [
+        { id: 'h1', day_of_week: 1, start_time: '17:00', duration_minutes: 90, venue_id: null },
+      ],
+    },
+    goto: '/admin/categories/cat1',
+  });
+
+  await page.getByRole('tab', { name: 'Horario' }).click();
+  const panel = page.getByLabel('Horario');
+
+  // El bloque nuevo nace en lunes 17:00, igual que el que ya hay.
+  await panel.getByRole('button', { name: 'Añadir otro día' }).click();
+
+  await expect(panel.getByText('Hay dos bloques el mismo día a la misma hora. Deja uno solo.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Guardar horario' })).toBeDisabled();
 });
 
 test('el profesor sin permiso solo ve sus categorías, en lectura', async ({ page }) => {

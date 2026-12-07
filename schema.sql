@@ -53,6 +53,22 @@ CREATE TABLE public.categories (
 CREATE INDEX IF NOT EXISTS categories_school_status_idx ON public.categories (school_id, status);
 CREATE INDEX IF NOT EXISTS categories_school_birth_year_idx ON public.categories (school_id, birth_year DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS categories_school_name_uniq ON public.categories (school_id, lower(name)) WHERE status <> 'archivada';
+CREATE TABLE public.category_schedules (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  school_id uuid NOT NULL,
+  category_id uuid NOT NULL,
+  day_of_week smallint NOT NULL CHECK (day_of_week >= 0 AND day_of_week <= 6),
+  start_time time without time zone NOT NULL,
+  duration_minutes integer NOT NULL DEFAULT 90 CHECK (duration_minutes >= 15 AND duration_minutes <= 480),
+  venue_id uuid,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamp with time zone DEFAULT now(),
+  updated_at timestamp with time zone DEFAULT now(),
+  CONSTRAINT category_schedules_pkey PRIMARY KEY (id),
+  CONSTRAINT category_schedules_school_id_fkey FOREIGN KEY (school_id) REFERENCES public.schools(id),
+  CONSTRAINT category_schedules_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.categories(id),
+  CONSTRAINT category_schedules_venue_id_fkey FOREIGN KEY (venue_id) REFERENCES public.venues(id)
+);
 CREATE TABLE public.category_teachers (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   school_id uuid NOT NULL,
@@ -105,11 +121,14 @@ CREATE TABLE public.events (
   recurring_weeks integer,
   recurring_end_date date,
   recurrence_rule jsonb,
+  schedule_id uuid,
+  is_archived boolean NOT NULL DEFAULT false,
   created_at timestamp with time zone DEFAULT now(),
   CONSTRAINT events_pkey PRIMARY KEY (id),
   CONSTRAINT events_school_id_fkey FOREIGN KEY (school_id) REFERENCES public.schools(id),
   CONSTRAINT events_category_id_fkey FOREIGN KEY (category_id) REFERENCES public.categories(id),
-  CONSTRAINT events_venue_id_fkey FOREIGN KEY (venue_id) REFERENCES public.venues(id)
+  CONSTRAINT events_venue_id_fkey FOREIGN KEY (venue_id) REFERENCES public.venues(id),
+  CONSTRAINT events_schedule_id_fkey FOREIGN KEY (schedule_id) REFERENCES public.category_schedules(id)
 );
 CREATE TABLE public.notifications (
   id uuid NOT NULL DEFAULT gen_random_uuid(),

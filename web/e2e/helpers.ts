@@ -32,6 +32,8 @@ export interface ApiFixtures {
   categories?: any[];
   /** Respuesta de `GET /categories/:id`; si falta se arma desde `categories`. */
   categoryDetail?: any;
+  /** Bloques de `GET /categories/:id/schedule`. El PUT los sustituye en memoria. */
+  categorySchedule?: any[];
   teachers?: any[];
   users?: any[];
   payments?: any[];
@@ -135,6 +137,9 @@ export async function mockSupabase(page: Page, profile: ProfileFixture) {
 
 export async function mockApi(page: Page, fx: ApiFixtures) {
   const notifications: any[] = JSON.parse(JSON.stringify(fx.notifications ?? []));
+  // El horario es stateful: el PUT lo sustituye y el refetch lo ve, que es lo
+  // que prueba de verdad el editor de la ficha de la categoría.
+  let horario: any[] = JSON.parse(JSON.stringify(fx.categorySchedule ?? []));
 
   // Scope to the backend origin only — a bare `**/api/**` would also swallow the
   // app's own requests and crash the page.
@@ -168,6 +173,29 @@ export async function mockApi(page: Page, fx: ApiFixtures) {
     // --- Explicit per-pathname overrides ---
     if (fx.extra && path in fx.extra) return json(fx.extra[path]);
 
+    // `PUT /categories/:id/schedule` manda el horario COMPLETO: lo que no
+    // viene se quita. El mock responde como el backend, con el recuento de
+    // sesiones tocadas.
+    const guardarHorario = path.match(/^\/categories\/([^/]+)\/schedule$/);
+    if (guardarHorario && method === 'PUT') {
+      const enviado = (req.postDataJSON?.() ?? {}) as { schedule?: any[] };
+      const bloques = enviado.schedule ?? [];
+      horario = bloques.map((b: any, i: number) => ({
+        id: b.id || `bloque-nuevo-${i}`,
+        day_of_week: b.day_of_week,
+        start_time: b.start_time,
+        duration_minutes: b.duration_minutes,
+        venue_id: b.venue_id ?? null,
+        venue: (fx.venues ?? []).find((v: any) => v.id === b.venue_id)?.name ?? null,
+      }));
+      return json({
+        schedule: horario,
+        created_sessions: horario.length * 8,
+        deleted_sessions: 0,
+        kept_sessions: 0,
+      });
+    }
+
     // --- GET resource lists ---
     if (method === 'GET') {
       if (path.startsWith('/dashboard/')) {
@@ -198,6 +226,12 @@ export async function mockApi(page: Page, fx: ApiFixtures) {
       if (path.startsWith('/students/')) return json(fx.extra?.[path] ?? {});
       if (path.startsWith('/users')) return json(fx.teachers ?? fx.users ?? []);
       if (path === '/categories/mine') return json(fx.categories ?? []);
+
+      // El horario de la categoría. Va antes de `/categories/:id` porque esa
+      // expresión no lleva barra final y no casaría, pero el orden deja claro
+      // cuál es la rama específica.
+      const horarioMatch = path.match(/^\/categories\/([^/]+)\/schedule$/);
+      if (horarioMatch) return json(horario);
 
       // `GET /categories/:id` devuelve UNA categoría con métricas; sin esta rama
       // el detalle recibiría el array entero de la lista.
