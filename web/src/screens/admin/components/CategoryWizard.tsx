@@ -19,7 +19,13 @@ import { notifications } from '@mantine/notifications';
 import { IconCalendarPlus, IconInfoCircle } from '@tabler/icons-react';
 import { useCreateCategory, useCreateFullCategory } from '../../../hooks/useCategories';
 import { useGetVenues } from '../../../hooks/useVenues';
-import { formatearGeneracion, formatearMensualidad, mensajeDeError } from '../../../lib/categories';
+import {
+  DURACION_DEFECTO_MIN,
+  VENTANA_SEMANAS,
+  formatearGeneracion,
+  formatearMensualidad,
+  mensajeDeError,
+} from '../../../lib/categories';
 import {
   CamposEquipo,
   CamposIdentidad,
@@ -63,13 +69,13 @@ export function CategoryWizard({ opened, onClose, teachers }: Props) {
       days: [] as string[],
       start_time: '',
       venue_id: '',
-      recurrence_weeks: 12,
+      duration_minutes: DURACION_DEFECTO_MIN,
     },
     validate: {
       start_time: (valor, valores) =>
         valores.days.length > 0 && !valor ? 'Indica la hora de entrenamiento' : null,
-      recurrence_weeks: (valor) =>
-        Number(valor) >= 1 && Number(valor) <= 52 ? null : 'Entre 1 y 52 semanas',
+      duration_minutes: (valor) =>
+        Number(valor) >= 15 && Number(valor) <= 480 ? null : 'Entre 15 y 480 minutos',
     },
   });
 
@@ -87,7 +93,8 @@ export function CategoryWizard({ opened, onClose, teachers }: Props) {
 
   const dias = horario.values.days.map(Number).sort((a, b) => a - b);
   const conHorario = dias.length > 0;
-  const sesionesPrevistas = dias.length * Number(horario.values.recurrence_weeks || 0);
+  // Ventana rodante: el backend mantiene 8 semanas por delante, siempre.
+  const sesionesPrevistas = dias.length * VENTANA_SEMANAS;
   const guardando = crear.isPending || crearCompleta.isPending;
 
   const confirmar = async () => {
@@ -99,15 +106,13 @@ export function CategoryWizard({ opened, onClose, teachers }: Props) {
             days: dias,
             start_time: horario.values.start_time,
             venue_id: horario.values.venue_id || null,
-            recurrence_weeks: Number(horario.values.recurrence_weeks),
+            duration_minutes: Number(horario.values.duration_minutes),
           })
         : await crear.mutateAsync(payload);
 
       notifications.show({
         color: 'green',
-        message: conHorario
-          ? `Categoría creada con ${sesionesPrevistas} entrenamientos`
-          : 'Categoría creada',
+        message: conHorario ? 'Categoría creada con su horario' : 'Categoría creada',
       });
 
       // `createFullCategory` crea la categoría aunque falle algo del horario.
@@ -159,8 +164,9 @@ export function CategoryWizard({ opened, onClose, teachers }: Props) {
       {paso === 2 && (
         <Stack>
           <Alert icon={<IconInfoCircle size={16} />} variant="light">
-            Si marcas días y hora se generan los entrenamientos de las próximas semanas. Puedes
-            dejarlo en blanco y añadir el horario después desde Agenda.
+            Los días y la hora que marques son el horario de la categoría: de ahí salen las
+            sesiones del pase de lista. Puedes dejarlo en blanco y configurarlo después en la
+            pestaña <strong>Horario</strong> de la ficha.
           </Alert>
 
           <Checkbox.Group
@@ -190,11 +196,12 @@ export function CategoryWizard({ opened, onClose, teachers }: Props) {
           </Group>
 
           <NumberInput
-            label="Semanas a generar"
-            min={1}
-            max={52}
+            label="Duración de la sesión (min)"
+            min={15}
+            max={480}
+            step={15}
             disabled={!conHorario}
-            {...horario.getInputProps('recurrence_weeks')}
+            {...horario.getInputProps('duration_minutes')}
           />
 
           <Card withBorder radius="md" padding="md">
@@ -231,8 +238,8 @@ export function CategoryWizard({ opened, onClose, teachers }: Props) {
             </Group>
             <Text size="sm" c="dimmed">
               {conHorario
-                ? `Se generarán ${sesionesPrevistas} entrenamientos a las ${horario.values.start_time || '--:--'}.`
-                : 'Sin horario: no se generan entrenamientos.'}
+                ? `${dias.length} ${dias.length === 1 ? 'día' : 'días'} a la semana a las ${horario.values.start_time || '--:--'}: ${sesionesPrevistas} sesiones por delante, que se van reponiendo.`
+                : 'Sin horario: el entrenamiento se configura después, en la ficha.'}
             </Text>
           </Card>
 

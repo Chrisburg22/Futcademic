@@ -56,11 +56,29 @@ export interface Category {
   students?: Student[];
 }
 
+/**
+ * Un bloque del horario de entrenamiento: la fuente de verdad de la rutina.
+ * Viene de `category_schedules`, no de los eventos.
+ */
 export interface CategoryScheduleSlot {
   id: string;
-  name?: string | null;
-  start_time?: string | null;
+  /** 0 = domingo, igual que `Date#getDay()`. */
+  day_of_week: number;
+  /** `HH:MM`. */
+  start_time: string;
+  duration_minutes: number;
+  venue_id?: string | null;
+  /** Nombre de la sede, que `GET /categories/:id` ya resuelve. */
   venue?: string | null;
+}
+
+/** Lo que se manda al guardar: un bloque sin `id` es nuevo. */
+export interface CategorySchedulePayloadSlot {
+  id?: string | null;
+  day_of_week: number;
+  start_time: string;
+  duration_minutes: number;
+  venue_id?: string | null;
 }
 
 export interface CategoryDetail extends Category {
