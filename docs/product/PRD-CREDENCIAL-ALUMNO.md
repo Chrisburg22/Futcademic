@@ -114,13 +114,17 @@ El criterio 4 no es cosmético: es la condición para que el feature exista. Si 
 7. **Escáner en el panel.** Pantalla con cámara que lee el QR, resuelve el token contra el evento activo y devuelve veredicto con foto y nombre. Debe funcionar en un celular o tablet sostenido con una mano. **Abre con selector de sede**, porque varias sedes operan en el mismo horario y la fecha y hora no bastan para identificar el evento. Si la sede elegida tiene un solo evento activo, queda preseleccionado.
 8. **La cámara es la del dispositivo de quien escanea.** No hay lector fijo: el admin o el profesor activa la cámara trasera de su propio teléfono o de la tablet de la sede, desde el navegador. El permiso se pide una vez por dispositivo y la pantalla dice qué hacer si el navegador ya lo tiene denegado. Requiere servir el panel por HTTPS, porque `getUserMedia` no existe en un origen no seguro — en la red de una sede con un panel servido por HTTP, el escáner no enciende.
 9. **Captura manual del número, en la misma pantalla.** Cuando no hay cámara, el permiso está denegado, la lente está rota o el QR está borrado, el encargado teclea el número de alumno y el escáner resuelve por número en lugar de por token. Es parte del alcance, no un parche: el número se diseñó legible y dictable precisamente para esto, y sin este camino una cámara que falla detiene la fila. Queda registrado que la marca entró por captura manual.
-10. **Permisos de escaneo.** `super_admin`, `admin` y `profesor`. El profesor escanea en las sedes sin personal administrativo, y queda registrado como quién escaneó (`teacher_id` en la asistencia).
-11. **Ventana horaria.** El escaneo cuenta desde 1 h antes de `start_time` hasta 1 h después. Fuera de la ventana el escáner avisa y pide confirmación explícita, no rechaza. **Si el evento no tiene `start_time`** —la columna es nullable en `events` y `trainings`— se acepta cualquier escaneo del día, con el mismo aviso.
-12. **Alumno de otra categoría.** Se registra con aviso amarillo en pantalla: el encargado ve "no es su categoría" y decide. La asistencia se guarda con el `category_id` **del evento**, no el del alumno, porque la marca pertenece a la sesión a la que entró.
-13. **Registro de acceso y asistencia.** El escaneo crea la marca `present: true` con hora de registro para ese alumno y ese evento. La hora se guarda como `timestamptz`, no como `time`, para que no dependa de la zona del servidor.
-14. **Hora visible para la familia.** El portal del tutor muestra la hora de entrada del alumno, no solo presente o ausente.
-15. **Pase de lista no destructivo.** Cambiar el borrado masivo actual por un upsert, y precargar en la pantalla de pase de lista lo ya escaneado. Es un cambio en código existente, no un feature nuevo, y es obligatorio.
-16. **Revocación.** Regenerar el token de un alumno invalida el anterior y queda en bitácora quién lo hizo y cuándo.
+10. **Permisos de escaneo.** `super_admin` y `admin` escanean en cualquier sede de su escuela. **El profesor solo escanea los eventos de las categorías que tiene asignadas**, y queda registrado como quién escaneó (`teacher_id` en la asistencia). Tres precisiones que impone el esquema:
+    - **No existe "la sede del profesor".** `venues` no tiene profesor: el vínculo es con categorías, por `category_teachers`. La sede sale del evento, así que la regla se implementa como "los eventos de mis categorías" y el selector de sede le muestra solo las sedes donde hoy hay uno.
+    - **Son varias, no una.** `category_teachers` es muchas a muchas (único por par categoría-profesor), así que un profesor puede tener dos o tres categorías y, por tanto, más de una sede válida el mismo día.
+    - **Se suma al permiso que ya existe.** `teacher_permissions.can_take_attendance` ya está en la base, con default `true`. El profesor que lo tenga en `false` no escanea nada, aunque tenga categorías asignadas. No se inventa un permiso nuevo.
+11. **Eventos sin sede, para el profesor.** `events.venue_id` y `trainings.venue_id` son nullable. Un evento de su categoría sin sede no aparece en el selector, así que el profesor se quedaría sin poder escanear nada. El escáner le ofrece además la opción "sin sede asignada" con los eventos de sus categorías que no tienen `venue_id`, y el aviso de que esa sesión no distingue entre sedes.
+12. **Ventana horaria.** El escaneo cuenta desde 1 h antes de `start_time` hasta 1 h después. Fuera de la ventana el escáner avisa y pide confirmación explícita, no rechaza. **Si el evento no tiene `start_time`** —la columna es nullable en `events` y `trainings`— se acepta cualquier escaneo del día, con el mismo aviso.
+13. **Alumno de otra categoría.** Se registra con aviso amarillo en pantalla: el encargado ve "no es su categoría" y decide. La asistencia se guarda con el `category_id` **del evento**, no el del alumno, porque la marca pertenece a la sesión a la que entró.
+14. **Registro de acceso y asistencia.** El escaneo crea la marca `present: true` con hora de registro para ese alumno y ese evento. La hora se guarda como `timestamptz`, no como `time`, para que no dependa de la zona del servidor.
+15. **Hora visible para la familia.** El portal del tutor muestra la hora de entrada del alumno, no solo presente o ausente.
+16. **Pase de lista no destructivo.** Cambiar el borrado masivo actual por un upsert, y precargar en la pantalla de pase de lista lo ya escaneado. Es un cambio en código existente, no un feature nuevo, y es obligatorio.
+17. **Revocación.** Regenerar el token de un alumno invalida el anterior y queda en bitácora quién lo hizo y cuándo.
 
 ### 5.2 Fase 2 — Explícitamente después
 
@@ -163,6 +167,8 @@ El criterio 4 no es cosmético: es la condición para que el feature exista. Si 
 | 11b | El admin y el profesor activan la cámara de su propio dispositivo y escanean desde ahí | Abrir el escáner en dos teléfonos distintos, uno con sesión de `admin` y otro de `profesor`, y escanear con cada uno |
 | 11c | Con el permiso de cámara denegado, la pantalla lo dice y ofrece capturar el número | Denegar el permiso en el navegador, abrir el escáner y registrar una asistencia tecleando el número |
 | 11d | Registrar por número manual deja constancia de que no vino de un escaneo | Capturar un número a mano y revisar el origen en la fila de `attendances` |
+| 11e | Un profesor solo ve y escanea los eventos de sus categorías | Asignar una categoría de dos a un profesor, abrir el escáner con su sesión y comprobar que la otra no aparece ni se puede escanear |
+| 11f | Un profesor con `can_take_attendance = false` no escanea | Poner el flag en `false` y abrir el escáner con su sesión |
 | 12 | Un alumno escaneado en una sede no queda registrado en el evento de otra | Dos eventos el mismo día y hora en sedes distintas; el escáner abre con selector de sede |
 
 ---
@@ -249,13 +255,13 @@ Las historias están en `docs/scrum/user-stories.csv` con prefijo `CRED-`, sigui
 
 | Bloque | Historias | Puntos |
 |---|---|---|
-| Núcleo de Fase 1 (número, token, PDF, escáner, asistencia, upsert) | CRED-001 a CRED-013 y CRED-018 | **69** |
+| Núcleo de Fase 1 (número, token, PDF, escáner, asistencia, upsert) | CRED-001 a CRED-013, CRED-018 y CRED-019 | **74** |
 | Captura de fotos, si entra al alcance | CRED-014 | 8 |
 | Bloqueadas (Fase 2: portal del tutor y app móvil) | CRED-015 a CRED-017 | 21 |
 
 Las tres historias bloqueadas llevan `blocked = true` y el motivo medido en la descripción, para que nadie las tome por error en una planeación.
 
-Las de mayor peso son el escáner con selector de sede (CRED-009, 13 puntos) y el PDF por lote (CRED-005, 8). CRED-009 incluye encender la cámara del dispositivo de quien escanea y manejar los tres estados del permiso; CRED-018 (3) es su plan B: teclear el número cuando la cámara no está disponible. Las dos más importantes y menos visibles son CRED-006 —cambiar el borrado del pase de lista por upsert— y CRED-011 —que el escáner escriba la hora de inicio—: sin la primera el feature se pierde solo, y sin la segunda la ventana horaria no existe en la práctica.
+Las de mayor peso son el escáner con selector de sede (CRED-009, 13 puntos) y el PDF por lote (CRED-005, 8). CRED-009 incluye encender la cámara del dispositivo de quien escanea y manejar los tres estados del permiso; CRED-018 (3) es su plan B: teclear el número cuando la cámara no está disponible. CRED-019 (5) acota al profesor a los eventos de sus categorías; va en backend, porque filtrar solo en la pantalla dejaría el endpoint abierto a escanear la sesión de otro. Las dos más importantes y menos visibles son CRED-006 —cambiar el borrado del pase de lista por upsert— y CRED-011 —que el escáner escriba la hora de inicio—: sin la primera el feature se pierde solo, y sin la segunda la ventana horaria no existe en la práctica.
 
 **Pendiente de confirmación con el director:** si la academia está en receso. Las estimaciones no cambian con la respuesta, pero el orden sí: en receso, CRED-014 (fotos) se trabaja antes del arranque de temporada y el feature nace completo; fuera de receso, hay que decidir si se libera el escaneo sin fotos o se espera.
 
@@ -273,6 +279,8 @@ Las de mayor peso son el escáner con selector de sede (CRED-009, 13 puntos) y e
 | `start_time` es nullable en `events` y `trainings` | `schema.sql` | **Verificado**: la ventana de ±1 h no siempre tiene ancla |
 | `deleted_students` no guarda el número de alumno | `schema.sql` | **Verificado**: por eso el consecutivo necesita contador propio |
 | `venues` existe y `events.venue_id` es nullable | `schema.sql` | **Verificado**: el selector de sede no ve eventos sin sede |
+| El profesor se liga a categorías, no a sedes | `schema.sql`, `category_teachers` (muchas a muchas) y `venues` (sin profesor) | **Verificado**: "su sede" se deriva del evento, y puede ser más de una |
+| `teacher_permissions.can_take_attendance` ya existe, default `true` | `schema.sql` | **Verificado**: el permiso de escaneo se suma a este, no lo sustituye |
 | El panel debe servirse por HTTPS para encender la cámara | `getUserMedia`, requisito del navegador | **Verificado** como requisito de plataforma: en un origen no seguro el escáner no enciende |
 | El pase de lista recibe `category_id`, `date` y `training_id` del cliente, sin sede | `backend/api/controllers/attendance.controller.ts` | **Verificado**: el escáner tendrá que resolver la sede por su cuenta |
 | Administración necesita controlar el acceso a la sede | Petición del solicitante | **Hipótesis**: no hay entrevistas ni incidentes documentados |
