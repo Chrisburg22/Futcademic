@@ -32,14 +32,39 @@ La **Credencial del Alumno** es la identificación con número y código QR que 
 2. El sistema asigna el número de alumno a quien no lo tenga y genera su token de credencial.
 3. Descarga el PDF: una credencial por alumno con foto, nombre, categoría, número y QR.
 4. Imprime y entrega, o manda el PDF por WhatsApp a cada tutor.
-5. El día del entrenamiento abre el panel en una tablet o celular en la puerta, entra a Asistencias → "Escanear" y elige la sede. El panel muestra el evento activo de esa sede y su categoría.
-6. Escanea el QR de cada alumno que llega. La pantalla responde en verde con foto y nombre —**déjalo pasar**— o en rojo con el motivo.
-7. Al cerrar la puerta abre el pase de lista: los escaneados ya vienen marcados presentes. Marca a mano a quien llegó sin credencial y guarda.
+5. El día del entrenamiento abre el panel en la puerta —en la tablet de la sede o **en su propio teléfono**— entra a Asistencias → "Escanear" y elige la sede. El panel muestra el evento activo de esa sede y su categoría.
+6. Toca **"Activar cámara"**. El navegador pide permiso una vez por dispositivo; a partir de ahí la cámara trasera queda encendida mientras la pantalla esté abierta. Quien escanea es la persona que está en la puerta, admin o profesor, con el dispositivo que trae en la mano: no hay un lector fijo ni una estación dedicada.
+7. Escanea el QR de cada alumno que llega. La pantalla responde en verde con foto y nombre —**déjalo pasar**— o en rojo con el motivo.
+8. Al cerrar la puerta abre el pase de lista: los escaneados ya vienen marcados presentes. Marca a mano a quien llegó sin credencial y guarda.
 
 **Para la familia:**
 
 1. El tutor recibe el PDF o entra a su cuenta y abre la credencial del alumno en pantalla.
 2. La muestra en la puerta.
+
+### 1.4.1 Happy path: los 284 alumnos que ya existen
+
+Este es el camino de una sola corrida sobre la base actual, con lo que de verdad hay en ella.
+
+**Administración, una vez:**
+
+1. Alumnos → **"Generar credenciales"**. Elige *toda la escuela*.
+2. La pantalla dice qué va a pasar antes de hacerlo: *"284 alumnos activos. 284 recibirán número y credencial. 0 tienen foto."*
+3. Confirma. El sistema asigna número y token a los 284 en una sola operación y deja constancia de la corrida.
+4. **"Descargar PDF"**: un pliego con las 284 credenciales, ocho por hoja.
+5. Correrlo otra vez no rompe nada: a quien ya tiene número y token no se le toca, y el resumen dice *"284 ya tenían credencial, 0 nuevas"*. Es la salida normal cuando se dan de alta tres alumnos en marzo.
+
+**La entrega, y por qué el WhatsApp no es un botón de envío:**
+
+6. Desde la ficha de un alumno, **"Compartir credencial"** abre el selector de compartir del teléfono —WhatsApp incluido— con la credencial de ese alumno ya adjunta. El admin elige el contacto a mano.
+7. **No existe "mandar la credencial a cada tutor" automático, y no es una decisión de diseño: es que no hay a quién mandarla.** Medido el 8 de diciembre de 2026 en la academia real: de 284 alumnos activos, **0 tienen teléfono propio, 0 tienen teléfono de contacto de emergencia y hay 0 usuarios con rol `padre`**. Un envío por lote necesita, primero, los teléfonos; y después, la API de WhatsApp Business con plantillas aprobadas, que es un proyecto aparte. Lo que sí funciona sin un solo dato nuevo es el paso 6.
+
+**La familia y el alumno:**
+
+8. **El alumno sí puede ver su credencial hoy.** El rol `alumno` existe, el login por username está implementado (`resolveStudentUsername`) y el backend resuelve su propia ficha con la invariante **`users.id === students.id`**. Medido: **44 de los 284 alumnos tienen cuenta ligada** (45 usuarios con rol `alumno`, 44 con fila de alumno). Para esos 44, la credencial digital es una pantalla más en una sesión que ya funciona.
+9. **El padre no.** Requiere `students.parent_id`, y hoy son **0 de 284**. La pantalla se puede construir, pero nace sin un solo usuario que la vea, así que vive en la Fase 2 junto con el resto de lo que depende de tutores. El camino para habilitarla ya existe y no es parte de este PRD: el botón "Conectar padre" invita al tutor por correo.
+
+**Resumen del happy path, por quién:** el admin genera e imprime para 284; comparte uno a uno desde el teléfono; 44 alumnos lo ven al iniciar sesión; 0 padres, hasta que alguien vincule tutores.
 
 ### 1.5 Qué recibe cada quién
 
@@ -110,14 +135,23 @@ El criterio 4 no es cosmético: es la condición para que el feature exista. Si 
 4. **Generación de credenciales.** Endpoint y pantalla para asignar número y token por categoría o por escuela completa, idempotente: correrlo dos veces no reasigna números ni invalida tokens vigentes.
 5. **PDF imprimible.** Credencial con foto (`avatar_url`), nombre, categoría, número de alumno, QR y escudo de la escuela. Descarga individual y por lote.
 6. **Credencial digital.** Pantalla en el portal del tutor y en la ficha del alumno con la misma información y el QR en tamaño escaneable.
-7. **Escáner en el panel.** Pantalla con cámara que lee el QR, resuelve el token contra el evento activo y devuelve veredicto con foto y nombre. Debe funcionar en un celular o tablet sostenido con una mano. **Abre con selector de sede**, porque varias sedes operan en el mismo horario y la fecha y hora no bastan para identificar el evento. Si la sede elegida tiene un solo evento activo, queda preseleccionado.
-8. **Permisos de escaneo.** `super_admin`, `admin` y `profesor`. El profesor escanea en las sedes sin personal administrativo, y queda registrado como quién escaneó (`teacher_id` en la asistencia).
-9. **Ventana horaria.** El escaneo cuenta desde 1 h antes de `start_time` hasta 1 h después. Fuera de la ventana el escáner avisa y pide confirmación explícita, no rechaza. **Si el evento no tiene `start_time`** —la columna es nullable en `events` y `trainings`— se acepta cualquier escaneo del día, con el mismo aviso.
-10. **Alumno de otra categoría.** Se registra con aviso amarillo en pantalla: el encargado ve "no es su categoría" y decide. La asistencia se guarda con el `category_id` **del evento**, no el del alumno, porque la marca pertenece a la sesión a la que entró.
-11. **Registro de acceso y asistencia.** El escaneo crea la marca `present: true` con hora de registro para ese alumno y ese evento. La hora se guarda como `timestamptz`, no como `time`, para que no dependa de la zona del servidor.
-12. **Hora visible para la familia.** El portal del tutor muestra la hora de entrada del alumno, no solo presente o ausente.
-13. **Pase de lista no destructivo.** Cambiar el borrado masivo actual por un upsert, y precargar en la pantalla de pase de lista lo ya escaneado. Es un cambio en código existente, no un feature nuevo, y es obligatorio.
-14. **Revocación.** Regenerar el token de un alumno invalida el anterior y queda en bitácora quién lo hizo y cuándo.
+   - **El alumno la ve al iniciar sesión.** Entra dentro del alcance de Fase 1 porque el camino ya existe: rol `alumno`, login por username y la invariante `users.id === students.id` con la que el backend resuelve su propia ficha. Son 44 de 284 hoy, pero son 44 reales.
+   - **El tutor la ve en su portal.** Queda en Fase 2: depende de `students.parent_id`, que hoy es 0 de 284.
+7. **Compartir una credencial desde la ficha.** Botón que entrega el PDF de ese alumno al selector de compartir del sistema (`navigator.share` con archivo, y descarga como respaldo donde no exista). El admin elige el contacto en WhatsApp a mano. **No se promete envío por lote a los tutores:** no hay teléfonos en la base —0 de 284 alumnos con teléfono propio o de emergencia, 0 usuarios `padre`— y hacerlo de verdad exigiría la API de WhatsApp Business con plantillas aprobadas, que es otro proyecto.
+8. **Escáner en el panel.** Pantalla con cámara que lee el QR, resuelve el token contra el evento activo y devuelve veredicto con foto y nombre. Debe funcionar en un celular o tablet sostenido con una mano. **Abre con selector de sede**, porque varias sedes operan en el mismo horario y la fecha y hora no bastan para identificar el evento. Si la sede elegida tiene un solo evento activo, queda preseleccionado.
+9. **La cámara es la del dispositivo de quien escanea.** No hay lector fijo: el admin o el profesor activa la cámara trasera de su propio teléfono o de la tablet de la sede, desde el navegador. El permiso se pide una vez por dispositivo y la pantalla dice qué hacer si el navegador ya lo tiene denegado. Requiere servir el panel por HTTPS, porque `getUserMedia` no existe en un origen no seguro — en la red de una sede con un panel servido por HTTP, el escáner no enciende.
+10. **Captura manual del número, en la misma pantalla.** Cuando no hay cámara, el permiso está denegado, la lente está rota o el QR está borrado, el encargado teclea el número de alumno y el escáner resuelve por número en lugar de por token. Es parte del alcance, no un parche: el número se diseñó legible y dictable precisamente para esto, y sin este camino una cámara que falla detiene la fila. Queda registrado que la marca entró por captura manual.
+11. **Permisos de escaneo.** `super_admin` y `admin` escanean en cualquier sede de su escuela. **El profesor solo escanea los eventos de las categorías que tiene asignadas**, y queda registrado como quién escaneó (`teacher_id` en la asistencia). Tres precisiones que impone el esquema:
+    - **No existe "la sede del profesor".** `venues` no tiene profesor: el vínculo es con categorías, por `category_teachers`. La sede sale del evento, así que la regla se implementa como "los eventos de mis categorías" y el selector de sede le muestra solo las sedes donde hoy hay uno.
+    - **Son varias, no una.** `category_teachers` es muchas a muchas (único por par categoría-profesor), así que un profesor puede tener dos o tres categorías y, por tanto, más de una sede válida el mismo día.
+    - **Se suma al permiso que ya existe.** `teacher_permissions.can_take_attendance` ya está en la base, con default `true`. El profesor que lo tenga en `false` no escanea nada, aunque tenga categorías asignadas. No se inventa un permiso nuevo.
+12. **Eventos sin sede, para el profesor.** `events.venue_id` y `trainings.venue_id` son nullable. Un evento de su categoría sin sede no aparece en el selector, así que el profesor se quedaría sin poder escanear nada. El escáner le ofrece además la opción "sin sede asignada" con los eventos de sus categorías que no tienen `venue_id`, y el aviso de que esa sesión no distingue entre sedes.
+13. **Ventana horaria.** El escaneo cuenta desde 1 h antes de `start_time` hasta 1 h después. Fuera de la ventana el escáner avisa y pide confirmación explícita, no rechaza. **Si el evento no tiene `start_time`** —la columna es nullable en `events` y `trainings`— se acepta cualquier escaneo del día, con el mismo aviso.
+14. **Alumno de otra categoría.** Se registra con aviso amarillo en pantalla: el encargado ve "no es su categoría" y decide. La asistencia se guarda con el `category_id` **del evento**, no el del alumno, porque la marca pertenece a la sesión a la que entró.
+15. **Registro de acceso y asistencia.** El escaneo crea la marca `present: true` con hora de registro para ese alumno y ese evento. La hora se guarda como `timestamptz`, no como `time`, para que no dependa de la zona del servidor.
+16. **Hora visible para la familia.** El portal del tutor muestra la hora de entrada del alumno, no solo presente o ausente.
+17. **Pase de lista no destructivo.** Cambiar el borrado masivo actual por un upsert, y precargar en la pantalla de pase de lista lo ya escaneado. Es un cambio en código existente, no un feature nuevo, y es obligatorio.
+18. **Revocación.** Regenerar el token de un alumno invalida el anterior y queda en bitácora quién lo hizo y cuándo.
 
 ### 5.2 Fase 2 — Explícitamente después
 
@@ -142,6 +176,7 @@ El criterio 4 no es cosmético: es la condición para que el feature exista. Si 
 |---|---|---|
 | 1 | Todo alumno activo de la escuela tiene número único y token vigente | Correr la generación sobre una escuela con 40 alumnos; verificar unicidad en base y que no haya nulos |
 | 2 | Correr la generación dos veces no cambia números ni tokens ya emitidos | Comparar los valores antes y después de la segunda corrida |
+| 2b | La generación dice qué va a hacer antes de hacerlo, y qué hizo al terminar | Correrla sobre toda la escuela: debe anunciar cuántos recibirán número y cuántos no tienen foto, y al terminar cuántas credenciales son nuevas y cuántas ya existían |
 | 3 | El PDF de un alumno muestra foto, nombre, categoría, número y un QR que el escáner lee | Imprimir, escanear la hoja impresa, no solo la pantalla |
 | 4 | Escanear un token válido en un evento del día crea la asistencia con `present: true` y hora | Escanear y consultar `GET /attendances/category/:id?date=` |
 | 5 | Escanear dos veces al mismo alumno en el mismo evento no duplica la asistencia | Escanear dos veces; debe haber una sola fila y un aviso de "ya registrado" |
@@ -156,7 +191,14 @@ El criterio 4 no es cosmético: es la condición para que el feature exista. Si 
 | 9f | Un profesor puede escanear y queda registrado como quién escaneó | Escanear con token de `profesor`; verificar `teacher_id` |
 | 9g | El tutor ve la hora de entrada de su hijo | Entrar como padre tras un escaneo |
 | 10 | Escanear sin evento del día avisa en lugar de registrar en el vacío | Escanear un día sin entrenamiento programado |
+| 10b | "Compartir credencial" entrega el PDF de ese alumno al selector del sistema | Abrir la ficha en un teléfono y comprobar que WhatsApp aparece como destino con el archivo adjunto; en escritorio sin `navigator.share`, que descargue |
+| 10c | Un alumno con cuenta ve su propia credencial y la de nadie más | Iniciar sesión como alumno, abrir su credencial y después pedir la de otro alumno por `id` |
 | 11 | El tutor ve la credencial de su hijo y de nadie más | Entrar como padre y pedir la credencial de un alumno ajeno |
+| 11b | El admin y el profesor activan la cámara de su propio dispositivo y escanean desde ahí | Abrir el escáner en dos teléfonos distintos, uno con sesión de `admin` y otro de `profesor`, y escanear con cada uno |
+| 11c | Con el permiso de cámara denegado, la pantalla lo dice y ofrece capturar el número | Denegar el permiso en el navegador, abrir el escáner y registrar una asistencia tecleando el número |
+| 11d | Registrar por número manual deja constancia de que no vino de un escaneo | Capturar un número a mano y revisar el origen en la fila de `attendances` |
+| 11e | Un profesor solo ve y escanea los eventos de sus categorías | Asignar una categoría de dos a un profesor, abrir el escáner con su sesión y comprobar que la otra no aparece ni se puede escanear |
+| 11f | Un profesor con `can_take_attendance = false` no escanea | Poner el flag en `false` y abrir el escáner con su sesión |
 | 12 | Un alumno escaneado en una sede no queda registrado en el evento de otra | Dos eventos el mismo día y hora en sedes distintas; el escáner abre con selector de sede |
 
 ---
@@ -186,7 +228,7 @@ El criterio 4 no es cosmético: es la condición para que el feature exista. Si 
 |---|---|---|
 | Un QR estático fotografiado se presta entre alumnos | El control de acceso deja de ser confiable y la asistencia miente | La foto en la pantalla del escáner. Bitácora de escaneos para detectar patrones. El QR firmado queda para la Fase 2 |
 | El pase de lista destructivo borra escaneos | Rompe el feature completo y de forma silenciosa | Es la dependencia bloqueante del punto 8 del alcance. Prueba de aceptación 6 |
-| La cámara del navegador falla en la tablet de la sede | La fila se detiene y el entrenamiento arranca sin registro | Respaldo: capturar el número de alumno a mano en la misma pantalla |
+| La cámara del navegador falla, o el panel no se sirve por HTTPS | La fila se detiene y el entrenamiento arranca sin registro | Dentro del alcance (5.1, ítem 10): capturar el número de alumno a mano en la misma pantalla, con el origen registrado |
 | Sin foto, la credencial no identifica | Se vuelve un papel con un número, y el QR estático se puede prestar sin que nadie lo note | **Medido: 0 de 284 alumnos activos tienen foto.** Ya no es un riesgo, es el estado actual. Hay que capturar fotos o asumir que la Fase 1 valida tokens, no personas |
 | Eventos sin `start_time` dejan la ventana sin ancla | La ventana de ±1 h es la que hace que el registro pruebe presencia; sin hora se degrada a "cualquier momento del día" | **Medido: 56 de 57 trainings desde septiembre no tienen hora.** La salida es que el escáner escriba la hora de inicio en el primer escaneo, en lugar de leerla (ver 9.2) |
 | Ningún alumno tiene tutor vinculado | La credencial digital y la hora visible al tutor no tienen destinatario: cero usuarios | **Medido: 0 de 284.** Ambas se mueven a Fase 2. La palanca es el botón "Conectar padre", que ya existe y nadie ha usado |
@@ -243,13 +285,13 @@ Las historias están en `docs/scrum/user-stories.csv` con prefijo `CRED-`, sigui
 
 | Bloque | Historias | Puntos |
 |---|---|---|
-| Núcleo de Fase 1 (número, token, PDF, escáner, asistencia, upsert) | CRED-001 a CRED-013 | **66** |
+| Núcleo de Fase 1 (número, token, PDF, escáner, asistencia, upsert) | CRED-001 a CRED-013 y CRED-018 a CRED-021 | **80** |
 | Captura de fotos, si entra al alcance | CRED-014 | 8 |
 | Bloqueadas (Fase 2: portal del tutor y app móvil) | CRED-015 a CRED-017 | 21 |
 
 Las tres historias bloqueadas llevan `blocked = true` y el motivo medido en la descripción, para que nadie las tome por error en una planeación.
 
-Las de mayor peso son el escáner con selector de sede (CRED-009, 13 puntos) y el PDF por lote (CRED-005, 8). Las dos más importantes y menos visibles son CRED-006 —cambiar el borrado del pase de lista por upsert— y CRED-011 —que el escáner escriba la hora de inicio—: sin la primera el feature se pierde solo, y sin la segunda la ventana horaria no existe en la práctica.
+Las de mayor peso son el escáner con selector de sede (CRED-009, 13 puntos) y el PDF por lote (CRED-005, 8). CRED-009 incluye encender la cámara del dispositivo de quien escanea y manejar los tres estados del permiso; CRED-018 (3) es su plan B: teclear el número cuando la cámara no está disponible. CRED-019 (5) acota al profesor a los eventos de sus categorías; va en backend, porque filtrar solo en la pantalla dejaría el endpoint abierto a escanear la sesión de otro. Las dos más importantes y menos visibles son CRED-006 —cambiar el borrado del pase de lista por upsert— y CRED-011 —que el escáner escriba la hora de inicio—: sin la primera el feature se pierde solo, y sin la segunda la ventana horaria no existe en la práctica.
 
 **Pendiente de confirmación con el director:** si la academia está en receso. Las estimaciones no cambian con la respuesta, pero el orden sí: en receso, CRED-014 (fotos) se trabaja antes del arranque de temporada y el feature nace completo; fuera de receso, hay que decidir si se libera el escaneo sin fotos o se espera.
 
@@ -267,6 +309,13 @@ Las de mayor peso son el escáner con selector de sede (CRED-009, 13 puntos) y e
 | `start_time` es nullable en `events` y `trainings` | `schema.sql` | **Verificado**: la ventana de ±1 h no siempre tiene ancla |
 | `deleted_students` no guarda el número de alumno | `schema.sql` | **Verificado**: por eso el consecutivo necesita contador propio |
 | `venues` existe y `events.venue_id` es nullable | `schema.sql` | **Verificado**: el selector de sede no ve eventos sin sede |
+| El alumno puede iniciar sesión y resolver su propia ficha | `backend/api/controllers/auth.controller.ts` (`resolveStudentUsername`) y `services/access.ts` (`users.id === students.id`) | **Verificado**: su credencial digital es una pantalla más en una sesión que ya existe |
+| 44 de 284 alumnos activos tienen cuenta ligada | Medición 8 dic 2026 (45 usuarios rol `alumno`, 44 con fila en `students`) | **Verificado**: la vista del alumno nace con usuarios reales, a diferencia de la del tutor |
+| No hay un solo teléfono en la academia real | Medición 8 dic 2026: 0 de 284 con `phone`, 0 con `emergency_contact_phone`, 0 usuarios `padre` | **Verificado**: el envío por lote a tutores no tiene destinatarios |
+| `users.username` se usa en el código pero no está en `schema.sql` | `auth.controller.ts` contra `schema.sql` | **Deriva conocida**: el login de alumno depende de esa columna |
+| El profesor se liga a categorías, no a sedes | `schema.sql`, `category_teachers` (muchas a muchas) y `venues` (sin profesor) | **Verificado**: "su sede" se deriva del evento, y puede ser más de una |
+| `teacher_permissions.can_take_attendance` ya existe, default `true` | `schema.sql` | **Verificado**: el permiso de escaneo se suma a este, no lo sustituye |
+| El panel debe servirse por HTTPS para encender la cámara | `getUserMedia`, requisito del navegador | **Verificado** como requisito de plataforma: en un origen no seguro el escáner no enciende |
 | El pase de lista recibe `category_id`, `date` y `training_id` del cliente, sin sede | `backend/api/controllers/attendance.controller.ts` | **Verificado**: el escáner tendrá que resolver la sede por su cuenta |
 | Administración necesita controlar el acceso a la sede | Petición del solicitante | **Hipótesis**: no hay entrevistas ni incidentes documentados |
 | Solo una academia opera de verdad (309 alumnos, 781 asistencias); el resto son demos | Consulta a producción, 2026-12-07 | **Verificado** |
