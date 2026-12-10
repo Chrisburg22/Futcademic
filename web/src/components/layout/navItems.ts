@@ -8,7 +8,9 @@ import {
   IconClipboardList,
   IconHeart,
   IconHome,
+  IconIdBadge2,
   IconMessageChatbot,
+  IconQrcode,
   IconSchool,
   IconSettings,
   IconTrophy,
@@ -57,6 +59,14 @@ export const mainItems: NavItem[] = [
     matchPrefix: true,
   },
   {
+    to: '/scanner',
+    label: 'Escanear',
+    shortLabel: 'Escanear',
+    icon: IconQrcode,
+    roles: ['super_admin', 'admin', 'profesor'],
+    matchPrefix: true,
+  },
+  {
     to: '/finances',
     label: 'Finanzas',
     // Para el admin es la caja de la academia; para el padre, sus mensualidades.
@@ -71,6 +81,14 @@ export const mainItems: NavItem[] = [
     shortLabel: 'Mis hijos',
     icon: IconHeart,
     roles: ['padre'],
+    matchPrefix: true,
+  },
+  {
+    to: '/my-credential',
+    label: 'Mi credencial',
+    shortLabel: 'Credencial',
+    icon: IconIdBadge2,
+    roles: ['alumno'],
     matchPrefix: true,
   },
   {
@@ -112,6 +130,13 @@ export const adminItems: NavItem[] = [
     label: 'Alumnos',
     icon: IconSchool,
     roles: ['super_admin', 'admin', 'profesor'],
+    matchPrefix: true,
+  },
+  {
+    to: '/admin/credentials',
+    label: 'Credenciales',
+    icon: IconIdBadge2,
+    roles: ['super_admin', 'admin'],
     matchPrefix: true,
   },
   {
