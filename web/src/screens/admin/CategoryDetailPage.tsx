@@ -16,6 +16,7 @@ import {
   IconArrowLeft,
   IconCalendarEvent,
   IconClipboardList,
+  IconClockHour4,
   IconLayoutGrid,
   IconUsers,
   IconUserStar,
@@ -34,10 +35,14 @@ import { CategorySummary } from '../../components/categories/CategorySummary';
 import { useRegisterChatScreen } from '../../contexts/ChatScreenContext';
 import {
   ESTADOS_CATEGORIA,
+  etiquetaDia,
   formatearGeneracion,
   formatearMensualidad,
+  horaCorta,
+  horaFin,
   mensajeDeError,
 } from '../../lib/categories';
+import { CategoryScheduleEditor } from './components/CategoryScheduleEditor';
 import {
   CategoryCoachesPanel,
   CategoryStudentsPanel,
@@ -204,6 +209,9 @@ export function CategoryDetailPage() {
           <Tabs.Tab value="coaches" leftSection={<IconUserStar size={16} />}>
             Entrenadores
           </Tabs.Tab>
+          <Tabs.Tab value="horario" leftSection={<IconClockHour4 size={16} />}>
+            Horario
+          </Tabs.Tab>
           <Tabs.Tab value="agenda" leftSection={<IconCalendarEvent size={16} />}>
             Agenda
           </Tabs.Tab>
@@ -225,8 +233,8 @@ export function CategoryDetailPage() {
             }))}
             horario={(category.schedule || []).map((s) => ({
               id: s.id,
-              nombre: s.name,
-              hora: s.start_time,
+              nombre: etiquetaDia(s.day_of_week, true),
+              hora: `${horaCorta(s.start_time)} – ${horaFin(s.start_time, s.duration_minutes)}`,
               cancha: s.venue,
             }))}
           />
@@ -240,11 +248,15 @@ export function CategoryDetailPage() {
           <CategoryCoachesPanel category={category} puedeGestionar={puedeGestionar} />
         </Tabs.Panel>
 
+        <Tabs.Panel value="horario" pt="md">
+          <CategoryScheduleEditor categoryId={id} puedeGestionar={puedeGestionar} />
+        </Tabs.Panel>
+
         <Tabs.Panel value="agenda" pt="md">
           {cargandoEventos ? (
             <LoadingState />
           ) : events.length === 0 ? (
-            <EmptyState description="Sin eventos para esta categoría." />
+            <EmptyState description="Sin partidos ni eventos puntuales. El entrenamiento de cada semana se configura en la pestaña Horario." />
           ) : (
             <Stack>
               {events.map((e: any) => (

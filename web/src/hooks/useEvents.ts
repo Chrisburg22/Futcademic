@@ -1,6 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api/axios';
 
+/**
+ * Eventos de la Agenda: partidos, copas y lo puntual.
+ *
+ * El backend ya NO devuelve el entrenamiento rutinario (el que gobierna el
+ * horario de la categoría): esa repetición enterraba lo relevante. Ver
+ * docs/product/PRD-HORARIO-CATEGORIA.md
+ */
 export const useGetEvents = (filters?: { category_id?: string }) =>
   useQuery({
     queryKey: ['events', filters],
@@ -9,6 +16,16 @@ export const useGetEvents = (filters?: { category_id?: string }) =>
       if (filters?.category_id) url += `category_id=${filters.category_id}&`;
       return (await api.get(url)).data;
     },
+  });
+
+/**
+ * Sesiones canceladas de aquí en adelante. Una cancelación sí es noticia, así
+ * que la Agenda la muestra aunque el entrenamiento sea rutinario.
+ */
+export const useGetCancelledSessions = () =>
+  useQuery({
+    queryKey: ['events', 'cancelled'],
+    queryFn: async () => (await api.get('/events/cancelled')).data as any[],
   });
 
 export const useGetTrainings = (filters?: { category_id?: string; date?: string }) =>
@@ -50,7 +67,6 @@ export const useCreateEvent = () => {
       type: 'entrenamiento' | 'partido';
       description?: string;
       venue_id?: string | null;
-      recurringWeeks?: number;
     }) => (await api.post('/events', payload)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['events'] }),
   });
@@ -89,6 +105,7 @@ export const useCancelInstance = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['events'] });
       qc.invalidateQueries({ queryKey: ['trainings'] });
+      qc.invalidateQueries({ queryKey: ['events', 'cancelled'] });
     },
   });
 };

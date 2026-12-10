@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   Card,
   Group,
   Button,
@@ -7,7 +8,6 @@ import {
   Stack,
   Select,
   TextInput,
-  NumberInput,
   SegmentedControl,
   Text,
   Badge,
@@ -19,11 +19,12 @@ import { useDisclosure } from '@mantine/hooks';
 import { useForm } from '@mantine/form';
 import { notifications } from '@mantine/notifications';
 import { modals } from '@mantine/modals';
-import { IconPlus, IconTrash, IconBan } from '@tabler/icons-react';
+import { IconPlus, IconTrash, IconBan, IconInfoCircle } from '@tabler/icons-react';
 import dayjs from 'dayjs';
 import {
   useGetEvents,
   useGetTrainings,
+  useGetCancelledSessions,
   useCreateEvent,
   useDeleteEvent,
   useCancelInstance,
@@ -50,6 +51,10 @@ export function EventsPage() {
   const { data: events = [], isLoading: loadingEvents } = useGetEvents({
     category_id: categoryId || undefined,
   });
+  const { data: canceladas = [], isLoading: loadingCanceladas } = useGetCancelledSessions();
+  const canceladasVisibles = categoryId
+    ? canceladas.filter((c: any) => c.category_id === categoryId)
+    : canceladas;
   const create = useCreateEvent();
   const del = useDeleteEvent();
   const cancel = useCancelInstance();
@@ -63,7 +68,6 @@ export function EventsPage() {
       type: 'entrenamiento' as 'entrenamiento' | 'partido',
       description: '',
       venue_id: '',
-      recurringWeeks: 0,
     },
     validate: {
       name: (v) => (v.trim() ? null : 'Requerido'),
@@ -80,7 +84,6 @@ export function EventsPage() {
       type: v.type,
       description: v.description || undefined,
       venue_id: v.venue_id || undefined,
-      recurringWeeks: v.recurringWeeks ? Number(v.recurringWeeks) : undefined,
     });
     notifications.show({ color: 'green', message: 'Evento creado' });
     form.reset();
@@ -119,13 +122,19 @@ export function EventsPage() {
     <>
       <PageHeader
         title="Agenda"
-        description="Entrenamientos y partidos"
+        description="Partidos, copas y cancelaciones"
         actions={
           <Button leftSection={<IconPlus size={16} />} onClick={open}>
             Nuevo evento
           </Button>
         }
       />
+      <Alert icon={<IconInfoCircle size={16} />} variant="light" mb="md">
+        El entrenamiento de cada semana se configura en la pestaña <strong>Horario</strong> de cada
+        categoría y no aparece aquí. La Agenda es para partidos, copas y lo que se sale de la
+        rutina.
+      </Alert>
+
       <Card withBorder padding="md" radius="md" mb="md">
         <Group grow>
           <Select
@@ -143,7 +152,15 @@ export function EventsPage() {
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List>
           <Tabs.Tab value="day">Día seleccionado</Tabs.Tab>
-          <Tabs.Tab value="recurring">Eventos base</Tabs.Tab>
+          <Tabs.Tab value="recurring">Partidos y eventos</Tabs.Tab>
+          <Tabs.Tab value="cancelled">
+            Cancelaciones
+            {canceladasVisibles.length > 0 && (
+              <Badge ml="xs" size="sm" color="red" variant="light">
+                {canceladasVisibles.length}
+              </Badge>
+            )}
+          </Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="day" pt="md">
@@ -162,13 +179,13 @@ export function EventsPage() {
                         <Badge variant="light" tt="capitalize">
                           {t.type}
                         </Badge>
-                        {t.cancelled && <Badge color="red">Cancelada</Badge>}
+                        {t.is_cancelled && <Badge color="red">Cancelada</Badge>}
                       </Group>
                       <Text size="xs" c="dimmed">
                         {t.start_time || '—'}
                       </Text>
                     </div>
-                    {!t.cancelled && (
+                    {!t.is_cancelled && (
                       <ActionIcon
                         variant="subtle"
                         color="orange"
@@ -189,7 +206,7 @@ export function EventsPage() {
           {loadingEvents ? (
             <LoadingState />
           ) : events.length === 0 ? (
-            <EmptyState description="Sin eventos base." />
+            <EmptyState description="Sin partidos ni eventos puntuales. El entrenamiento de cada semana vive en el horario de su categoría." />
           ) : (
             <Stack>
               {events.map((e: any) => (
@@ -220,6 +237,36 @@ export function EventsPage() {
             </Stack>
           )}
         </Tabs.Panel>
+        <Tabs.Panel value="cancelled" pt="md">
+          {loadingCanceladas ? (
+            <LoadingState />
+          ) : canceladasVisibles.length === 0 ? (
+            <EmptyState description="Nada cancelado por delante." />
+          ) : (
+            <Stack>
+              {canceladasVisibles.map((c: any) => (
+                <Card key={c.id} withBorder padding="md" radius="md">
+                  <Group justify="space-between">
+                    <div>
+                      <Group gap="xs">
+                        <Text fw={500}>{c.category?.name || 'Sesión'}</Text>
+                        <Badge color="red" variant="light">
+                          Cancelada
+                        </Badge>
+                      </Group>
+                      <Text size="xs" c="dimmed">
+                        {dayjs(c.date).format('ddd DD MMM YYYY')}
+                        {c.start_time ? ` · ${String(c.start_time).slice(0, 5)}` : ''}
+                        {c.venue?.name ? ` · ${c.venue.name}` : ''}
+                      </Text>
+                    </div>
+                  </Group>
+                </Card>
+              ))}
+            </Stack>
+          )}
+        </Tabs.Panel>
+
       </Tabs>
 
       <Modal opened={createOpen} onClose={close} title="Nuevo evento" centered>
@@ -252,12 +299,10 @@ export function EventsPage() {
               data={venues.map((v: any) => ({ value: v.id, label: v.name }))}
               {...form.getInputProps('venue_id')}
             />
-            <NumberInput
-              label="Repetir semanas (0 = sin repetir)"
-              min={0}
-              max={52}
-              {...form.getInputProps('recurringWeeks')}
-            />
+            <Alert icon={<IconInfoCircle size={16} />} variant="light">
+              Para el entrenamiento de cada semana no uses esto: se configura en la pestaña
+              Horario de la categoría, y así no llena la Agenda.
+            </Alert>
             <Button type="submit" loading={create.isPending}>
               Crear
             </Button>
