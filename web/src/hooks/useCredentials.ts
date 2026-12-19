@@ -108,6 +108,8 @@ export interface ResultadoEscaneo {
   } | null;
   /** Si el escaneo dejó registrada la asistencia del alumno. */
   attendance_marked: boolean;
+  /** La sesión a la que se le puso la asistencia, cuando hubo una. */
+  session?: { id: string; date: string; start_time: string | null } | null;
 }
 
 export interface EscaneoPayload {
@@ -116,7 +118,8 @@ export interface EscaneoPayload {
   /** Lo que alguien tecleó cuando la cámara falló. */
   student_number?: string;
   event_kind: 'entrenamiento' | 'evento';
-  event_id: string;
+  /** Sin sesión, el backend usa el horario de la categoría del alumno. */
+  event_id?: string;
   venue_id?: string | null;
 }
 
