@@ -108,7 +108,13 @@ function TarjetaVeredicto({
         <Text size="xs" c="dimmed">
           {dayjs(resultado.cuando).format('HH:mm:ss')} ·{' '}
           {resultado.origen === 'manual' ? 'número tecleado' : 'código escaneado'}
-          {resultado.attendance_marked ? ' · asistencia registrada' : ''}
+          {resultado.attendance_marked
+            ? ` · asistencia registrada${
+                resultado.session?.start_time
+                  ? ` al entrenamiento de las ${resultado.session.start_time}`
+                  : ''
+              }`
+            : ''}
         </Text>
 
         <Button mt="xs" onClick={onSiguiente} data-testid="siguiente-alumno">
@@ -119,12 +125,18 @@ function TarjetaVeredicto({
   );
 }
 
+/** Sin sesión elegida: el backend la deduce del horario de la categoría. */
+const AUTOMATICA = 'automatica';
+
 export function ScannerPage() {
   const hoy = dayjs().format('YYYY-MM-DD');
   const { data: entrenamientos, isLoading: cargandoSesiones } = useGetTrainings({ date: hoy });
   const { data: sedes } = useGetVenues();
 
-  const [sesionId, setSesionId] = useState<string | null>(null);
+  // AUTOMATICA: el backend deduce la sesión del horario de la categoría de
+  // cada alumno. Es el modo normal, porque en la puerta llegan alumnos de
+  // varias categorías y nadie va a cambiar el selector con cada uno.
+  const [sesionId, setSesionId] = useState<string>(AUTOMATICA);
   const [sedeId, setSedeId] = useState<string | null>(null);
   const [veredicto, setVeredicto] = useState<Entrada | null>(null);
   const [bitacora, setBitacora] = useState<Entrada[]>([]);
@@ -133,7 +145,7 @@ export function ScannerPage() {
 
   const escanear = useEscanearCredencial();
 
-  const opcionesSesion = useMemo(
+  const sesionesDeHoy = useMemo(
     () =>
       ((entrenamientos || []) as Training[])
         .filter((t) => !t.cancelled)
@@ -144,6 +156,14 @@ export function ScannerPage() {
           }`,
         })),
     [entrenamientos],
+  );
+
+  const opcionesSesion = useMemo(
+    () => [
+      { value: AUTOMATICA, label: 'Automática, según el horario de cada alumno' },
+      ...sesionesDeHoy,
+    ],
+    [sesionesDeHoy],
   );
 
   const opcionesSede = useMemo(
@@ -158,21 +178,23 @@ export function ScannerPage() {
 
   const registrar = useCallback(
     async (payload: { token?: string; student_number?: string }, origen: 'qr' | 'manual') => {
-      if (!sesionId) return;
       try {
         const resultado = await escanear.mutateAsync({
           ...payload,
           event_kind: 'entrenamiento',
-          event_id: sesionId,
+          ...(sesionId === AUTOMATICA ? {} : { event_id: sesionId }),
           venue_id: sedeId || null,
         });
         const entrada: Entrada = { ...resultado, cuando: new Date().toISOString(), origen };
         setVeredicto(entrada);
         setBitacora((previa) => [entrada, ...previa].slice(0, 20));
-      } catch {
+      } catch (err: any) {
+        // Un 403 o un 404 traen su motivo ("Solo puedes escanear a los alumnos
+        // de tus categorías."); esconderlo deja a la puerta sin explicación.
+        const motivo: string | undefined = err?.response?.data?.error;
         const entrada: Entrada = {
           verdict: 'rechazado',
-          reason: 'No se pudo consultar la credencial. Vuelve a intentarlo.',
+          reason: motivo || 'No se pudo consultar la credencial. Vuelve a intentarlo.',
           student: null,
           attendance_marked: false,
           cuando: new Date().toISOString(),
@@ -192,7 +214,7 @@ export function ScannerPage() {
     <Stack gap="lg">
       <PageHeader
         title="Escanear en la puerta"
-        description="Elige la sesión, enciende tu cámara y lee la credencial. Cada lectura queda registrada, incluidas las que no pasan."
+        description="Enciende tu cámara y lee la credencial: la asistencia va al entrenamiento que le toca hoy a la categoría del alumno. Cada lectura queda registrada, incluidas las que no pasan."
       />
 
       <Card withBorder padding="lg" radius="md">
@@ -200,13 +222,10 @@ export function ScannerPage() {
           <Group grow align="flex-start">
             <Select
               label="Sesión de hoy"
-              placeholder={
-                opcionesSesion.length === 0 ? 'No hay sesiones hoy' : 'Elige la sesión'
-              }
               data={opcionesSesion}
               value={sesionId}
-              onChange={setSesionId}
-              disabled={opcionesSesion.length === 0}
+              onChange={(v) => setSesionId(v || AUTOMATICA)}
+              allowDeselect={false}
               data-testid="select-sesion"
             />
             <Select
@@ -218,20 +237,17 @@ export function ScannerPage() {
             />
           </Group>
 
-          {opcionesSesion.length === 0 && (
+          {sesionId === AUTOMATICA && sesionesDeHoy.length === 0 && (
             <Alert color="gray" icon={<IconAlertTriangle size={18} />}>
               <Text size="sm">
-                Hoy no hay entrenamientos programados, así que no hay a qué registrar
-                asistencia. Un escaneo sin sesión no se guarda.
+                Ninguna categoría tiene entrenamiento hoy según su horario. Puedes escanear
+                igual: la puerta dirá qué día entrena cada alumno, y la lectura queda
+                registrada sin poner asistencia.
               </Text>
             </Alert>
           )}
 
-          {!sesionId ? (
-            <Text size="sm" c="dimmed">
-              La cámara se enciende cuando ya hay una sesión elegida.
-            </Text>
-          ) : veredicto ? (
+          {veredicto ? (
             <TarjetaVeredicto resultado={veredicto} onSiguiente={() => setVeredicto(null)} />
           ) : (
             <CameraScanner

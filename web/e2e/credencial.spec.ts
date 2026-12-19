@@ -185,9 +185,10 @@ test('3. Puerta — sesión, cámara y los dos veredictos', async ({ page }) => 
 
   await expect(page.getByRole('heading', { name: 'Escanear en la puerta' })).toBeVisible();
 
-  // Sin sesión elegida la cámara no se enciende: un escaneo sin sesión no es
-  // asistencia de nada.
-  await expect(page.getByText('La cámara se enciende cuando ya hay una sesión elegida.')).toBeVisible();
+  // Por defecto la sesión sale del horario de la categoría de cada alumno.
+  await expect(page.getByTestId('select-sesion')).toHaveValue(
+    'Automática, según el horario de cada alumno',
+  );
   await respira(page);
 
   await page.getByTestId('select-sesion').click();
